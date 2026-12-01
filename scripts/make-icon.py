@@ -1,4 +1,4 @@
-# アプリのアイコン（Assets/BrightDeck.png と .ico）を作る。
+# アプリのアイコン（Assets/LuxDeck.png と .ico）を作る。
 # 使い方: py -3.13 scripts/make-icon.py   （Pillow と Windows の Segoe Fluent Icons が必要）
 from pathlib import Path
 
@@ -11,7 +11,7 @@ BOTTOM = (240, 116, 0)  # 下の色（濃いオレンジ）
 GLYPH = "\uE706"  # 太陽（明るさ）
 
 root = Path(__file__).resolve().parent.parent
-assets = root / "src" / "BrightDeck.App" / "Assets"
+assets = root / "src" / "LuxDeck.App" / "Assets"
 big = SIZE * SCALE
 
 # 縦のグラデーション
@@ -39,9 +39,9 @@ y = (big - (bottom - top)) / 2 - top
 glyph_draw.text((x, y), GLYPH, font=font, fill=(255, 255, 255, 255))
 
 icon = icon.resize((SIZE, SIZE), Image.LANCZOS)
-icon.save(assets / "BrightDeck.png")
+icon.save(assets / "LuxDeck.png")
 icon.save(
-    assets / "BrightDeck.ico",
+    assets / "LuxDeck.ico",
     sizes=[(16, 16), (20, 20), (24, 24), (32, 32), (40, 40), (48, 48), (64, 64), (256, 256)],
 )
-print("作成:", assets / "BrightDeck.png", assets / "BrightDeck.ico")
+print("作成:", assets / "LuxDeck.png", assets / "LuxDeck.ico")
