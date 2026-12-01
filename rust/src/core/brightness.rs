@@ -41,7 +41,9 @@ pub fn step(current: i32, step: i32, direction: i32) -> i32 {
 
 /// まとめて動かすスライダーに出す値（平均）。対象が無ければ None。
 pub fn average(values: impl IntoIterator<Item = i32>) -> Option<i32> {
-    let (sum, count) = values.into_iter().fold((0i64, 0i64), |(s, c), v| (s + v as i64, c + 1));
+    let (sum, count) = values
+        .into_iter()
+        .fold((0i64, 0i64), |(s, c), v| (s + v as i64, c + 1));
     if count == 0 {
         None
     } else {
@@ -71,14 +73,21 @@ pub struct Preset {
 
 impl Default for Preset {
     fn default() -> Self {
-        Self { id: super::new_id(), name: String::new(), monitors: BTreeMap::new() }
+        Self {
+            id: super::new_id(),
+            name: String::new(),
+            monitors: BTreeMap::new(),
+        }
     }
 }
 
 impl Preset {
     /// 今の明るさからプリセットを作る。
     pub fn capture(name: &str, current: impl IntoIterator<Item = (String, i32)>) -> Self {
-        let mut preset = Preset { name: name.to_string(), ..Default::default() };
+        let mut preset = Preset {
+            name: name.to_string(),
+            ..Default::default()
+        };
         for (id, percent) in current {
             preset.monitors.insert(id, clamp(percent));
         }

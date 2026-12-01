@@ -15,8 +15,12 @@ impl Modifiers {
     pub const SHIFT: Modifiers = Modifiers(0x4);
     pub const WIN: Modifiers = Modifiers(0x8);
 
-    const NAMES: [(Modifiers, &'static str); 4] =
-        [(Self::ALT, "Alt"), (Self::CONTROL, "Control"), (Self::SHIFT, "Shift"), (Self::WIN, "Win")];
+    const NAMES: [(Modifiers, &'static str); 4] = [
+        (Self::ALT, "Alt"),
+        (Self::CONTROL, "Control"),
+        (Self::SHIFT, "Shift"),
+        (Self::WIN, "Win"),
+    ];
 
     pub fn contains(self, other: Modifiers) -> bool {
         self.0 & other.0 == other.0 && other.0 != 0
@@ -46,8 +50,11 @@ impl Serialize for Modifiers {
         if self.0 == 0 {
             return serializer.serialize_str("None");
         }
-        let names: Vec<&str> =
-            Self::NAMES.iter().filter(|(m, _)| self.contains(*m)).map(|(_, n)| *n).collect();
+        let names: Vec<&str> = Self::NAMES
+            .iter()
+            .filter(|(m, _)| self.contains(*m))
+            .map(|(_, n)| *n)
+            .collect();
         serializer.serialize_str(&names.join(", "))
     }
 }
@@ -63,7 +70,10 @@ impl<'de> Deserialize<'de> for Modifiers {
                     if part.eq_ignore_ascii_case("None") {
                         continue;
                     }
-                    match Self::NAMES.iter().find(|(_, n)| n.eq_ignore_ascii_case(part)) {
+                    match Self::NAMES
+                        .iter()
+                        .find(|(_, n)| n.eq_ignore_ascii_case(part))
+                    {
                         Some((m, _)) => result |= *m,
                         None => return Err(de::Error::custom(format!("不明な修飾キー: {part}"))),
                     }
@@ -96,12 +106,19 @@ impl HotkeyAction {
     ];
 
     pub fn label(self) -> &'static str {
-        Self::ALL.iter().find(|(a, _)| *a == self).map(|(_, l)| *l).unwrap_or("")
+        Self::ALL
+            .iter()
+            .find(|(a, _)| *a == self)
+            .map(|(_, l)| *l)
+            .unwrap_or("")
     }
 
     /// 明るさの上げ下げは、押し続けると続けて変わる（キーリピートを受け取る）。
     pub fn repeats(self) -> bool {
-        matches!(self, HotkeyAction::BrightnessUp | HotkeyAction::BrightnessDown)
+        matches!(
+            self,
+            HotkeyAction::BrightnessUp | HotkeyAction::BrightnessDown
+        )
     }
 }
 
@@ -134,15 +151,33 @@ impl Default for HotkeyBinding {
 
 impl HotkeyBinding {
     pub fn gesture(&self) -> Gesture {
-        Gesture { modifiers: self.modifiers, vk: self.virtual_key }
+        Gesture {
+            modifiers: self.modifiers,
+            vk: self.virtual_key,
+        }
     }
 
     pub fn defaults() -> Vec<HotkeyBinding> {
         let ctrl_alt = Modifiers::CONTROL | Modifiers::ALT;
         vec![
-            HotkeyBinding { action: HotkeyAction::ToggleFlyout, modifiers: ctrl_alt, virtual_key: 'B' as u32, ..Default::default() },
-            HotkeyBinding { action: HotkeyAction::BrightnessUp, modifiers: ctrl_alt, virtual_key: 0x21, ..Default::default() },
-            HotkeyBinding { action: HotkeyAction::BrightnessDown, modifiers: ctrl_alt, virtual_key: 0x22, ..Default::default() },
+            HotkeyBinding {
+                action: HotkeyAction::ToggleFlyout,
+                modifiers: ctrl_alt,
+                virtual_key: 'B' as u32,
+                ..Default::default()
+            },
+            HotkeyBinding {
+                action: HotkeyAction::BrightnessUp,
+                modifiers: ctrl_alt,
+                virtual_key: 0x21,
+                ..Default::default()
+            },
+            HotkeyBinding {
+                action: HotkeyAction::BrightnessDown,
+                modifiers: ctrl_alt,
+                virtual_key: 0x22,
+                ..Default::default()
+            },
         ]
     }
 }
@@ -258,18 +293,52 @@ mod tests {
 
     #[test]
     fn 修飾キーなしはfキーだけ有効() {
-        assert!(Gesture { modifiers: Modifiers::NONE, vk: 0x70 }.is_valid());
-        assert!(!Gesture { modifiers: Modifiers::NONE, vk: 'A' as u32 }.is_valid());
-        assert!(Gesture { modifiers: Modifiers::CONTROL, vk: 'A' as u32 }.is_valid());
-        assert!(!Gesture { modifiers: Modifiers::CONTROL, vk: 0x11 }.is_valid());
+        assert!(
+            Gesture {
+                modifiers: Modifiers::NONE,
+                vk: 0x70
+            }
+            .is_valid()
+        );
+        assert!(
+            !Gesture {
+                modifiers: Modifiers::NONE,
+                vk: 'A' as u32
+            }
+            .is_valid()
+        );
+        assert!(
+            Gesture {
+                modifiers: Modifiers::CONTROL,
+                vk: 'A' as u32
+            }
+            .is_valid()
+        );
+        assert!(
+            !Gesture {
+                modifiers: Modifiers::CONTROL,
+                vk: 0x11
+            }
+            .is_valid()
+        );
         assert!(!Gesture::default().is_valid());
     }
 
     #[test]
     fn 表示名() {
-        let g = Gesture { modifiers: Modifiers::CONTROL | Modifiers::ALT, vk: 0x21 };
+        let g = Gesture {
+            modifiers: Modifiers::CONTROL | Modifiers::ALT,
+            vk: 0x21,
+        };
         assert_eq!(g.to_string(), "Ctrl + Alt + PageUp");
         assert_eq!(Gesture::default().to_string(), "未設定");
-        assert_eq!(Gesture { modifiers: Modifiers::WIN | Modifiers::SHIFT, vk: 0 }.to_string(), "Win + Shift");
+        assert_eq!(
+            Gesture {
+                modifiers: Modifiers::WIN | Modifiers::SHIFT,
+                vk: 0
+            }
+            .to_string(),
+            "Win + Shift"
+        );
     }
 }

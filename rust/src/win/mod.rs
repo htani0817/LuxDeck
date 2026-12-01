@@ -8,18 +8,28 @@ pub mod menu;
 pub mod tray;
 
 use windows::Win32::Foundation::{POINT, RECT};
-use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint};
+use windows::Win32::Graphics::Gdi::{
+    GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint,
+};
 use windows::Win32::System::LibraryLoader::{GetModuleFileNameW, GetProcAddress, LoadLibraryW};
 use windows::Win32::System::Registry::{
-    HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_SET_VALUE, REG_DWORD, REG_SZ, REG_VALUE_TYPE, RegCloseKey, RegCreateKeyExW,
-    RegDeleteValueW, RegGetValueW, RegOpenKeyExW, RegSetValueExW, RRF_RT_REG_BINARY, RRF_RT_REG_DWORD,
+    HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_SET_VALUE, REG_DWORD, REG_SZ, REG_VALUE_TYPE,
+    RRF_RT_REG_BINARY, RRF_RT_REG_DWORD, RegCloseKey, RegCreateKeyExW, RegDeleteValueW,
+    RegGetValueW, RegOpenKeyExW, RegSetValueExW,
 };
-use windows::Win32::UI::HiDpi::{GetDpiForMonitor, GetDpiForSystem, GetSystemMetricsForDpi, MDT_EFFECTIVE_DPI};
+use windows::Win32::UI::HiDpi::{
+    GetDpiForMonitor, GetDpiForSystem, GetSystemMetricsForDpi, MDT_EFFECTIVE_DPI,
+};
 use windows::Win32::UI::Shell::{ABM_GETTASKBARPOS, APPBARDATA, SHAppBarMessage, ShellExecuteW};
 use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, SM_CXSMICON, SW_SHOWNORMAL};
 use windows::core::{HSTRING, PCSTR, PCWSTR, w};
 
 use crate::core::settings::AppTheme;
+
+/// リソースを番号で指す（MAKEINTRESOURCEW と同じ。番号をそのまま文字列のポインタの値にする）。
+pub fn int_resource(id: u16) -> PCWSTR {
+    PCWSTR(id as usize as *const u16)
+}
 
 pub fn to_wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
@@ -52,7 +62,15 @@ fn reg_dword(subkey: PCWSTR, name: PCWSTR) -> Option<u32> {
     let mut size = 4u32;
     // SAFETY: 4 バイトの受け取り先を渡している
     unsafe {
-        RegGetValueW(HKEY_CURRENT_USER, subkey, name, RRF_RT_REG_DWORD, None, Some(&mut value as *mut _ as *mut _), Some(&mut size))
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            subkey,
+            name,
+            RRF_RT_REG_DWORD,
+            None,
+            Some(&mut value as *mut _ as *mut _),
+            Some(&mut size),
+        )
     }
     .ok()
     .ok()
@@ -97,7 +115,9 @@ pub fn accent_palette() -> [u32; 7] {
     .is_ok();
     if !ok || size < 28 {
         // 既定の青
-        return [0x99EBFF, 0x60CDFF, 0x0093F9, 0x0078D4, 0x005EB7, 0x003D92, 0x001968];
+        return [
+            0x99EBFF, 0x60CDFF, 0x0093F9, 0x0078D4, 0x005EB7, 0x003D92, 0x001968,
+        ];
     }
     let mut result = [0u32; 7];
     for (i, item) in result.iter_mut().enumerate() {
@@ -117,7 +137,9 @@ pub fn set_menu_theme(theme: AppTheme) {
     };
     // SAFETY: 関数の形は Windows 10 1903 以降の uxtheme と同じ
     unsafe {
-        let Ok(module) = LoadLibraryW(w!("uxtheme.dll")) else { return };
+        let Ok(module) = LoadLibraryW(w!("uxtheme.dll")) else {
+            return;
+        };
         if let Some(set) = GetProcAddress(module, PCSTR(135 as *const u8)) {
             let set: extern "system" fn(i32) -> i32 = std::mem::transmute(set);
             set(mode);
@@ -138,7 +160,10 @@ pub enum TaskbarEdge {
 }
 
 pub fn taskbar_edge() -> TaskbarEdge {
-    let mut data = APPBARDATA { cbSize: size_of::<APPBARDATA>() as u32, ..Default::default() };
+    let mut data = APPBARDATA {
+        cbSize: size_of::<APPBARDATA>() as u32,
+        ..Default::default()
+    };
     // SAFETY: cbSize を入れた構造体を渡している
     if unsafe { SHAppBarMessage(ABM_GETTASKBARPOS, &mut data) } == 0 {
         return TaskbarEdge::Bottom;
@@ -156,10 +181,17 @@ pub fn monitor_at(point: POINT) -> (RECT, f32) {
     // SAFETY: 受け取り先は手元の変数
     unsafe {
         let monitor = MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST);
-        let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+        let mut info = MONITORINFO {
+            cbSize: size_of::<MONITORINFO>() as u32,
+            ..Default::default()
+        };
         let _ = GetMonitorInfoW(monitor, &mut info);
         let (mut dx, mut dy) = (96u32, 96u32);
-        let scale = if GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dx, &mut dy).is_ok() { dx as f32 / 96.0 } else { 1.0 };
+        let scale = if GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dx, &mut dy).is_ok() {
+            dx as f32 / 96.0
+        } else {
+            1.0
+        };
         (info.rcWork, scale)
     }
 }
@@ -172,7 +204,14 @@ pub fn small_icon_size() -> i32 {
 pub fn open_uri(uri: &str) {
     // SAFETY: 文字列は呼び出しの間生きている
     unsafe {
-        ShellExecuteW(None, w!("open"), &HSTRING::from(uri), None, None, SW_SHOWNORMAL);
+        ShellExecuteW(
+            None,
+            w!("open"),
+            &HSTRING::from(uri),
+            None,
+            None,
+            SW_SHOWNORMAL,
+        );
     }
 }
 
@@ -194,11 +233,22 @@ pub mod startup {
         let mut key = HKEY::default();
         // SAFETY: 開いたキーは最後に閉じる
         unsafe {
-            RegCreateKeyExW(HKEY_CURRENT_USER, RUN, None, None, Default::default(), KEY_SET_VALUE | KEY_READ, None, &mut key, None)
-                .ok()?;
+            RegCreateKeyExW(
+                HKEY_CURRENT_USER,
+                RUN,
+                None,
+                None,
+                Default::default(),
+                KEY_SET_VALUE | KEY_READ,
+                None,
+                &mut key,
+                None,
+            )
+            .ok()?;
             let result = if enabled {
                 let value = to_wide(&format!("\"{}\"", exe_path()));
-                let bytes = std::slice::from_raw_parts(value.as_ptr() as *const u8, value.len() * 2);
+                let bytes =
+                    std::slice::from_raw_parts(value.as_ptr() as *const u8, value.len() * 2);
                 RegSetValueExW(key, NAME, None, REG_SZ, Some(bytes)).ok()
             } else {
                 let r = RegDeleteValueW(key, NAME);
@@ -218,7 +268,15 @@ pub mod startup {
                 return false;
             }
             let mut kind = REG_VALUE_TYPE::default();
-            let exists = windows::Win32::System::Registry::RegQueryValueExW(key, NAME, None, Some(&mut kind), None, None).is_ok();
+            let exists = windows::Win32::System::Registry::RegQueryValueExW(
+                key,
+                NAME,
+                None,
+                Some(&mut kind),
+                None,
+                None,
+            )
+            .is_ok();
             let _ = RegCloseKey(key);
             exists && kind != REG_DWORD
         }

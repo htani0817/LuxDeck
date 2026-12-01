@@ -3,20 +3,21 @@
 use std::sync::Mutex;
 
 use windows::Win32::Devices::Display::{
-    DestroyPhysicalMonitor, GetNumberOfPhysicalMonitorsFromHMONITOR, GetPhysicalMonitorsFromHMONITOR,
-    GetVCPFeatureAndVCPFeatureReply, PHYSICAL_MONITOR, SetVCPFeature,
+    DestroyPhysicalMonitor, GetNumberOfPhysicalMonitorsFromHMONITOR,
+    GetPhysicalMonitorsFromHMONITOR, GetVCPFeatureAndVCPFeatureReply, PHYSICAL_MONITOR,
+    SetVCPFeature,
 };
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::Graphics::Gdi::HMONITOR;
 use windows::Win32::System::Com::{
-    CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoSetProxyBlanket, EOAC_NONE,
-    RPC_C_AUTHN_LEVEL_CALL, RPC_C_IMP_LEVEL_IMPERSONATE,
+    CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx,
+    CoSetProxyBlanket, EOAC_NONE, RPC_C_AUTHN_LEVEL_CALL, RPC_C_IMP_LEVEL_IMPERSONATE,
 };
 use windows::Win32::System::Rpc::{RPC_C_AUTHN_WINNT, RPC_C_AUTHZ_NONE};
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::System::Wmi::{
-    IWbemClassObject, IWbemLocator, IWbemServices, WBEM_FLAG_FORWARD_ONLY, WBEM_FLAG_RETURN_IMMEDIATELY,
-    WBEM_GENERIC_FLAG_TYPE, WBEM_INFINITE, WbemLocator,
+    IWbemClassObject, IWbemLocator, IWbemServices, WBEM_FLAG_FORWARD_ONLY,
+    WBEM_FLAG_RETURN_IMMEDIATELY, WBEM_GENERIC_FLAG_TYPE, WBEM_INFINITE, WbemLocator,
 };
 use windows::core::{BSTR, w};
 
@@ -130,7 +131,13 @@ impl DdcBackend {
             let mut maximum = 0u32;
             // SAFETY: 受け取り先は手元の変数
             let ok = unsafe {
-                GetVCPFeatureAndVCPFeatureReply(inner.monitors[0], code, None, &mut current, Some(&mut maximum))
+                GetVCPFeatureAndVCPFeatureReply(
+                    inner.monitors[0],
+                    code,
+                    None,
+                    &mut current,
+                    Some(&mut maximum),
+                )
             } != 0;
             if ok && maximum > 0 {
                 if code == VCP_BRIGHTNESS {
@@ -150,7 +157,11 @@ impl DdcBackend {
         if inner.closed {
             return;
         }
-        let maximum = if code == VCP_BRIGHTNESS { inner.max_brightness } else { inner.max_contrast };
+        let maximum = if code == VCP_BRIGHTNESS {
+            inner.max_brightness
+        } else {
+            inner.max_contrast
+        };
         let value = from_percent(percent, maximum);
         // 複製表示で 1 つの画面に複数台あるときは、全部に同じ値を送る
         for &handle in &inner.monitors {
@@ -192,7 +203,10 @@ impl WmiBackend {
         let _guard = WMI_LOCK.lock().ok()?;
         // 外付けモニターだけの PC では「サポートされていません」になる
         let services = connect().ok()?;
-        let object = first_object(&services, "SELECT CurrentBrightness FROM WmiMonitorBrightness WHERE Active=TRUE")?;
+        let object = first_object(
+            &services,
+            "SELECT CurrentBrightness FROM WmiMonitorBrightness WHERE Active=TRUE",
+        )?;
         let mut value = VARIANT::default();
         // SAFETY: 受け取り先は手元の VARIANT
         unsafe { object.Get(w!("CurrentBrightness"), 0, &mut value, None, None) }.ok()?;
@@ -208,8 +222,10 @@ impl WmiBackend {
 
     fn write_inner(percent: i32) -> windows::core::Result<()> {
         let services = connect()?;
-        let Some(instance) = first_object(&services, "SELECT * FROM WmiMonitorBrightnessMethods WHERE Active=TRUE")
-        else {
+        let Some(instance) = first_object(
+            &services,
+            "SELECT * FROM WmiMonitorBrightnessMethods WHERE Active=TRUE",
+        ) else {
             return Ok(());
         };
         let mut path = VARIANT::default();
@@ -233,7 +249,11 @@ impl WmiBackend {
         let mut input: Option<IWbemClassObject> = None;
         // SAFETY: 出力の型は使わないので null
         unsafe { class.GetMethod(w!("WmiSetBrightness"), 0, &mut input, std::ptr::null_mut())? };
-        let params = unsafe { input.ok_or_else(windows::core::Error::empty)?.SpawnInstance(0)? };
+        let params = unsafe {
+            input
+                .ok_or_else(windows::core::Error::empty)?
+                .SpawnInstance(0)?
+        };
         // 引数は (Timeout 秒, Brightness %)。Timeout は 0 で「ずっと」
         let timeout = VARIANT::from(0i32);
         let brightness = VARIANT::from(clamp(percent) as u8);
@@ -304,6 +324,10 @@ fn first_object(services: &IWbemServices, query: &str) -> Option<IWbemClassObjec
         let mut objects = [None];
         let mut returned = 0u32;
         let _ = enumerator.Next(WBEM_INFINITE, &mut objects, &mut returned);
-        if returned == 0 { None } else { objects[0].take() }
+        if returned == 0 {
+            None
+        } else {
+            objects[0].take()
+        }
     }
 }

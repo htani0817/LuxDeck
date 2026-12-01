@@ -2,14 +2,17 @@
 
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT, WPARAM};
 use windows::Win32::UI::Input::{
-    GetRawInputData, HRAWINPUT, RAWINPUT, RAWINPUTDEVICE, RAWINPUTHEADER, RID_INPUT, RIDEV_INPUTSINK, RIM_TYPEMOUSE,
-    RegisterRawInputDevices,
+    GetRawInputData, HRAWINPUT, RAWINPUT, RAWINPUTDEVICE, RAWINPUTHEADER, RID_INPUT,
+    RIDEV_INPUTSINK, RIM_TYPEMOUSE, RegisterRawInputDevices,
 };
 use windows::Win32::UI::Shell::{
-    NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_SHOWTIP, NIF_TIP, NIIF_INFO, NIM_ADD, NIM_DELETE, NIM_MODIFY, NIM_SETVERSION,
-    NOTIFYICON_VERSION_4, NOTIFYICONDATAW, NOTIFYICONIDENTIFIER, Shell_NotifyIconGetRect, Shell_NotifyIconW,
+    NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_SHOWTIP, NIF_TIP, NIIF_INFO, NIM_ADD, NIM_DELETE,
+    NIM_MODIFY, NIM_SETVERSION, NOTIFYICON_VERSION_4, NOTIFYICONDATAW, NOTIFYICONIDENTIFIER,
+    Shell_NotifyIconGetRect, Shell_NotifyIconW,
 };
-use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, HICON, RegisterWindowMessageW, WM_APP, WM_CONTEXTMENU};
+use windows::Win32::UI::WindowsAndMessaging::{
+    DestroyIcon, HICON, RegisterWindowMessageW, WM_APP, WM_CONTEXTMENU,
+};
 use windows::core::w;
 
 use super::copy_to_wide;
@@ -40,10 +43,21 @@ impl Tray {
         // SAFETY: 名前は静的な文字列
         let taskbar_created = unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) };
         // トレイアイコン上のホイール操作は通知されないため、マウスの生入力を受け取って自分で判定する
-        let device = RAWINPUTDEVICE { usUsagePage: 0x01, usUsage: 0x02, dwFlags: RIDEV_INPUTSINK, hwndTarget: hwnd };
+        let device = RAWINPUTDEVICE {
+            usUsagePage: 0x01,
+            usUsage: 0x02,
+            dwFlags: RIDEV_INPUTSINK,
+            hwndTarget: hwnd,
+        };
         // SAFETY: 1 件の配列を渡している
         let _ = unsafe { RegisterRawInputDevices(&[device], size_of::<RAWINPUTDEVICE>() as u32) };
-        Tray { hwnd, icon: None, tooltip: "LuxDeck".into(), added: false, taskbar_created }
+        Tray {
+            hwnd,
+            icon: None,
+            tooltip: "LuxDeck".into(),
+            added: false,
+            taskbar_created,
+        }
     }
 
     fn data(&self) -> NOTIFYICONDATAW {
@@ -135,7 +149,10 @@ impl Tray {
         }
         let cursor = super::cursor_pos();
         let rect = self.icon_rect()?;
-        let inside = cursor.x >= rect.left && cursor.x < rect.right && cursor.y >= rect.top && cursor.y < rect.bottom;
+        let inside = cursor.x >= rect.left
+            && cursor.x < rect.right
+            && cursor.y >= rect.top
+            && cursor.y < rect.bottom;
         inside.then_some(data as i16 as i32)
     }
 

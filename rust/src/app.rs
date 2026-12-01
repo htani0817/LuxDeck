@@ -12,9 +12,9 @@ use std::time::{Duration, Instant};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::Graphics::Gdi::InvalidateRect;
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, KillTimer, PostMessageW, PostQuitMessage, SetTimer, WM_APP, WM_CTLCOLOREDIT,
-    WM_DISPLAYCHANGE, WM_ENDSESSION, WM_HOTKEY, WM_INPUT, WM_PAINT, WM_SETTINGCHANGE, WM_TIMER, WS_EX_TOOLWINDOW,
-    WS_POPUP,
+    CreateWindowExW, DefWindowProcW, KillTimer, PostMessageW, PostQuitMessage, SetTimer, WM_APP,
+    WM_CTLCOLOREDIT, WM_DISPLAYCHANGE, WM_ENDSESSION, WM_HOTKEY, WM_INPUT, WM_PAINT,
+    WM_SETTINGCHANGE, WM_TIMER, WS_EX_TOOLWINDOW, WS_POPUP,
 };
 
 use crate::core::brightness::Preset;
@@ -22,7 +22,9 @@ use crate::core::hotkey::HotkeyAction;
 use crate::core::settings::{AppSettings, SettingsStore};
 use crate::log;
 use crate::service::{OsdMessage, Service};
-use crate::ui::{self, edit, flyout::Flyout, glyph, osd::Osd, settings::SettingsWindow, theme::Theme};
+use crate::ui::{
+    self, edit, flyout::Flyout, glyph, osd::Osd, settings::SettingsWindow, theme::Theme,
+};
 use crate::win::hotkey::Hotkeys;
 use crate::win::menu::{Align, Menu};
 use crate::win::tray::{self, Tray, TrayEvent};
@@ -78,7 +80,11 @@ fn run_deferred() {
         }
         let Some(next) = DEFERRED.with(|d| {
             let mut d = d.borrow_mut();
-            if d.is_empty() { None } else { Some(d.remove(0)) }
+            if d.is_empty() {
+                None
+            } else {
+                Some(d.remove(0))
+            }
         }) else {
             return;
         };
@@ -108,12 +114,21 @@ enum Outcome {
     Busy,
 }
 
-pub unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+pub unsafe extern "system" fn wndproc(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
     if msg == WM_CTLCOLOREDIT {
         return edit::on_ctlcolor(wparam);
     }
     let outcome = APP.with(|cell| match cell.try_borrow_mut() {
-        Ok(mut guard) => Outcome::Handled(guard.as_mut().and_then(|app| app.handle(hwnd, msg, wparam, lparam))),
+        Ok(mut guard) => Outcome::Handled(
+            guard
+                .as_mut()
+                .and_then(|app| app.handle(hwnd, msg, wparam, lparam)),
+        ),
         Err(_) => Outcome::Busy,
     });
     run_deferred();
@@ -161,15 +176,31 @@ impl App {
         // 通知を受け取るための見えないウィンドウ（メッセージ専用ウィンドウにはテーマ変更などが届かない）
         // SAFETY: 登録したクラス
         let main_hwnd = unsafe {
-            CreateWindowExW(WS_EX_TOOLWINDOW, ui::CLASS, windows::core::w!("LuxDeck"), WS_POPUP, 0, 0, 0, 0, None, None, None, None)
-                .unwrap_or_default()
+            CreateWindowExW(
+                WS_EX_TOOLWINDOW,
+                ui::CLASS,
+                windows::core::w!("LuxDeck"),
+                WS_POPUP,
+                0,
+                0,
+                0,
+                0,
+                None,
+                None,
+                None,
+                None,
+            )
+            .unwrap_or_default()
         };
         MAIN_HWND.store(main_hwnd.0 as isize, Ordering::Release);
 
         let store = SettingsStore::new(log::settings_file());
         let (mut settings, broken) = store.load();
         if let Some(path) = broken {
-            log::error(&format!("設定ファイルが壊れていたので退避しました: {}", path.display()));
+            log::error(&format!(
+                "設定ファイルが壊れていたので退避しました: {}",
+                path.display()
+            ));
         }
         if let Some(theme) = theme_override {
             settings.general.theme = theme;
@@ -236,7 +267,11 @@ impl App {
         if hwnd == self.osd.s.hwnd {
             return ui::osd::handle(self, msg, wparam, lparam);
         }
-        if self.settings_window.as_ref().is_some_and(|w| w.s.hwnd == hwnd) {
+        if self
+            .settings_window
+            .as_ref()
+            .is_some_and(|w| w.s.hwnd == hwnd)
+        {
             return ui::settings::handle(self, msg, wparam, lparam);
         }
         None
@@ -245,7 +280,10 @@ impl App {
     fn handle_main(&mut self, msg: u32, wparam: WPARAM, lparam: LPARAM) -> Option<LRESULT> {
         match msg {
             WM_APP_RUN => {
-                let jobs = QUEUE.lock().map(|mut q| std::mem::take(&mut *q)).unwrap_or_default();
+                let jobs = QUEUE
+                    .lock()
+                    .map(|mut q| std::mem::take(&mut *q))
+                    .unwrap_or_default();
                 for job in jobs {
                     job(self);
                 }
@@ -266,10 +304,16 @@ impl App {
                 Some(LRESULT(0))
             }
             WM_INPUT => {
-                if let Some(delta) = self.tray.as_ref().and_then(|t| t.wheel_from_raw_input(lparam)) {
+                if let Some(delta) = self
+                    .tray
+                    .as_ref()
+                    .and_then(|t| t.wheel_from_raw_input(lparam))
+                {
                     // トレイアイコンの上でホイールを回したときは OSD を出さない（アイコンの説明文で分かる）
                     let cursor = win::cursor_pos();
-                    let _ = self.service.adjust(&self.settings, delta.signum(), (cursor.x, cursor.y));
+                    let _ =
+                        self.service
+                            .adjust(&self.settings, delta.signum(), (cursor.x, cursor.y));
                     self.on_brightness_changed();
                 }
                 None
@@ -413,18 +457,34 @@ impl App {
     }
 
     pub fn apply_preset(&mut self, preset_id: &str, show_osd: bool) {
-        let Some(preset) = self.settings.presets.iter().find(|p| p.id == preset_id).cloned() else { return };
+        let Some(preset) = self
+            .settings
+            .presets
+            .iter()
+            .find(|p| p.id == preset_id)
+            .cloned()
+        else {
+            return;
+        };
         self.service.apply_preset(&self.settings, &preset);
         self.on_brightness_changed();
         if show_osd {
-            self.show_osd(OsdMessage { glyph: glyph::PRESETS, text: format!("プリセット: {}", preset.name), value: None });
+            self.show_osd(OsdMessage {
+                glyph: glyph::PRESETS,
+                text: format!("プリセット: {}", preset.name),
+                value: None,
+            });
         }
     }
 
     /// 今の明るさをプリセットにして保存する。名前が空なら「プリセット N」。
     pub fn save_preset(&mut self, name: &str) {
         let name = name.trim();
-        let name = if name.is_empty() { format!("プリセット {}", self.settings.presets.len() + 1) } else { name.to_string() };
+        let name = if name.is_empty() {
+            format!("プリセット {}", self.settings.presets.len() + 1)
+        } else {
+            name.to_string()
+        };
         let preset = Preset::capture(&name, self.service.capture(&self.settings));
         self.settings.presets.push(preset);
         self.settings_changed();
@@ -446,7 +506,11 @@ impl App {
     fn update_tray(&mut self) {
         let tooltip = self.service.tooltip(&self.settings);
         let Some(tray) = &mut self.tray else { return };
-        let color = if win::is_taskbar_light() { 0x1A1A1A } else { 0xFFFFFF };
+        let color = if win::is_taskbar_light() {
+            0x1A1A1A
+        } else {
+            0xFFFFFF
+        };
         let icon = icon::render_glyph(glyph::BRIGHTNESS, color, win::small_icon_size());
         tray.update(icon, &tooltip);
     }
@@ -462,12 +526,20 @@ impl App {
         let mut presets = Menu::default();
         for preset in &self.settings.presets {
             let id = preset.id.clone();
-            presets.add(preset.name.clone(), move |app: &mut App| app.apply_preset(&id, false));
+            presets.add(preset.name.clone(), move |app: &mut App| {
+                app.apply_preset(&id, false)
+            });
         }
-        menu.add_submenu("プリセット", has_supported && !self.settings.presets.is_empty(), presets);
+        menu.add_submenu(
+            "プリセット",
+            has_supported && !self.settings.presets.is_empty(),
+            presets,
+        );
         menu.separator();
         menu.add("モニターを探し直す", |app: &mut App| app.rescan());
-        menu.add("Windows のディスプレイ設定", |_: &mut App| win::open_uri("ms-settings:display"));
+        menu.add("Windows のディスプレイ設定", |_: &mut App| {
+            win::open_uri("ms-settings:display")
+        });
         menu.add("LuxDeck の設定", |app: &mut App| app.open_settings(None));
         menu.separator();
         menu.add("終了", |app: &mut App| app.quit());
@@ -477,14 +549,35 @@ impl App {
     // ---- ホットキー ----
 
     fn on_hotkey(&mut self, id: i32) {
-        let Some(binding_id) = self.hotkeys.as_ref().and_then(|h| h.binding_id(id)).map(str::to_string) else { return };
-        let Some(binding) = self.settings.hotkeys.iter().find(|b| b.id == binding_id).cloned() else { return };
+        let Some(binding_id) = self
+            .hotkeys
+            .as_ref()
+            .and_then(|h| h.binding_id(id))
+            .map(str::to_string)
+        else {
+            return;
+        };
+        let Some(binding) = self
+            .settings
+            .hotkeys
+            .iter()
+            .find(|b| b.id == binding_id)
+            .cloned()
+        else {
+            return;
+        };
         match binding.action {
             HotkeyAction::ToggleFlyout => self.toggle_flyout(),
             HotkeyAction::BrightnessUp | HotkeyAction::BrightnessDown => {
-                let direction = if binding.action == HotkeyAction::BrightnessUp { 1 } else { -1 };
+                let direction = if binding.action == HotkeyAction::BrightnessUp {
+                    1
+                } else {
+                    -1
+                };
                 let cursor = win::cursor_pos();
-                let message = self.service.adjust(&self.settings, direction, (cursor.x, cursor.y));
+                let message = self
+                    .service
+                    .adjust(&self.settings, direction, (cursor.x, cursor.y));
                 self.on_brightness_changed();
                 self.show_osd(message);
             }
@@ -512,7 +605,11 @@ impl App {
             return;
         }
         // アイコンを押した瞬間にフライアウトが外れて閉じたばかりなら、開き直さない（押すたびに閉じて開くのを防ぐ）
-        if self.flyout.hidden_at.is_some_and(|t| t.elapsed() < Duration::from_millis(300)) {
+        if self
+            .flyout
+            .hidden_at
+            .is_some_and(|t| t.elapsed() < Duration::from_millis(300))
+        {
             return;
         }
         self.show_flyout(None);
@@ -579,7 +676,10 @@ impl App {
         self.settings_window = None;
         self.service.shutdown();
         if started.elapsed() > Duration::from_millis(500) {
-            log::info(&format!("終了の書き込み待ちに {} ms", started.elapsed().as_millis()));
+            log::info(&format!(
+                "終了の書き込み待ちに {} ms",
+                started.elapsed().as_millis()
+            ));
         }
     }
 }

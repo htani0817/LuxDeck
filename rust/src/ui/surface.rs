@@ -2,15 +2,19 @@
 //! 画面は毎回すべて描き直し、描くときに「どこを押すと何が起きるか」（Region）を記録する。
 
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT, WPARAM};
-use windows::Win32::Graphics::Gdi::{BeginPaint, EndPaint, InvalidateRect, PAINTSTRUCT, ScreenToClient};
-use windows::Win32::UI::Controls::{
-    TOOLTIPS_CLASSW, TTF_SUBCLASS, TTM_ADDTOOLW, TTM_DELTOOLW, TTM_SETMAXTIPWIDTH, TTS_ALWAYSTIP, TTS_NOPREFIX,
-    TTTOOLINFOW, SetWindowTheme,
+use windows::Win32::Graphics::Gdi::{
+    BeginPaint, EndPaint, InvalidateRect, PAINTSTRUCT, ScreenToClient,
 };
-use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent};
+use windows::Win32::UI::Controls::{
+    SetWindowTheme, TOOLTIPS_CLASSW, TTF_SUBCLASS, TTM_ADDTOOLW, TTM_DELTOOLW, TTM_SETMAXTIPWIDTH,
+    TTS_ALWAYSTIP, TTS_NOPREFIX, TTTOOLINFOW,
+};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent,
+};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CW_USEDEFAULT, CreateWindowExW, DestroyWindow, GetClientRect, SendMessageW, WINDOW_STYLE, WM_LBUTTONDOWN,
-    WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WS_EX_TOPMOST, WS_POPUP,
+    CW_USEDEFAULT, CreateWindowExW, DestroyWindow, GetClientRect, SendMessageW, WINDOW_STYLE,
+    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_MOUSEWHEEL, WS_EX_TOPMOST, WS_POPUP,
 };
 use windows::core::{PWSTR, w};
 
@@ -39,7 +43,14 @@ pub struct Ui<H> {
 
 impl<H: Clone + PartialEq> Default for Ui<H> {
     fn default() -> Self {
-        Ui { regions: Vec::new(), hover: None, pressed: None, mouse: None, drag: None, clip: None }
+        Ui {
+            regions: Vec::new(),
+            hover: None,
+            pressed: None,
+            mouse: None,
+            drag: None,
+            clip: None,
+        }
     }
 }
 
@@ -59,11 +70,16 @@ impl<H: Clone + PartialEq> Ui<H> {
 
     /// 点にある当たり判定（後から足したものが上）。
     pub fn hit_at(&self, p: (f32, f32)) -> Option<(H, Rect)> {
-        self.regions.iter().rev().find(|r| r.rect.contains(p)).map(|r| (r.hit.clone(), r.rect))
+        self.regions
+            .iter()
+            .rev()
+            .find(|r| r.rect.contains(p))
+            .map(|r| (r.hit.clone(), r.rect))
     }
 
     pub fn is_hover(&self, hit: &H) -> bool {
-        self.hover.as_ref() == Some(hit) && (self.pressed.is_none() || self.pressed.as_ref() == Some(hit))
+        self.hover.as_ref() == Some(hit)
+            && (self.pressed.is_none() || self.pressed.as_ref() == Some(hit))
     }
 
     pub fn is_pressed(&self, hit: &H) -> bool {
@@ -102,7 +118,14 @@ pub struct Surface<H> {
 
 impl<H: Clone + PartialEq> Surface<H> {
     pub fn new(hwnd: HWND) -> Surface<H> {
-        Surface { hwnd, canvas: None, ui: Ui::default(), tooltip: HWND::default(), tips: Vec::new(), tracking: false }
+        Surface {
+            hwnd,
+            canvas: None,
+            ui: Ui::default(),
+            tooltip: HWND::default(),
+            tips: Vec::new(),
+            tracking: false,
+        }
     }
 
     pub fn dpi(&self) -> u32 {
@@ -170,11 +193,20 @@ impl<H: Clone + PartialEq> Surface<H> {
             self.invalidate();
             return;
         }
-        let tips: Vec<(Rect, &'static str)> = self.ui.regions.iter().filter_map(|r| r.tip.map(|t| (r.rect, t))).collect();
+        let tips: Vec<(Rect, &'static str)> = self
+            .ui
+            .regions
+            .iter()
+            .filter_map(|r| r.tip.map(|t| (r.rect, t)))
+            .collect();
         self.sync_tips(tips);
         // 描き直しで当たり判定が動いたら、マウスの下にあるものを選び直す
         if self.ui.drag.is_none() {
-            let hover = self.ui.mouse.and_then(|p| self.ui.hit_at(p)).map(|(h, _)| h);
+            let hover = self
+                .ui
+                .mouse
+                .and_then(|p| self.ui.hit_at(p))
+                .map(|(h, _)| h);
             if hover != self.ui.hover {
                 self.ui.hover = hover;
                 self.invalidate();
@@ -257,11 +289,17 @@ impl<H: Clone + PartialEq> Surface<H> {
             }
             WM_MOUSEWHEEL => {
                 // ホイールの位置は画面座標で来る
-                let mut pt = POINT { x: (lparam.0 & 0xFFFF) as i16 as i32, y: ((lparam.0 >> 16) & 0xFFFF) as i16 as i32 };
+                let mut pt = POINT {
+                    x: (lparam.0 & 0xFFFF) as i16 as i32,
+                    y: ((lparam.0 >> 16) & 0xFFFF) as i16 as i32,
+                };
                 // SAFETY: 受け取り先は手元の変数
                 let _ = unsafe { ScreenToClient(self.hwnd, &mut pt) };
                 let s = self.scale();
-                let hit = self.ui.hit_at((pt.x as f32 / s, pt.y as f32 / s)).map(|(h, _)| h);
+                let hit = self
+                    .ui
+                    .hit_at((pt.x as f32 / s, pt.y as f32 / s))
+                    .map(|(h, _)| h);
                 let delta = ((wparam.0 >> 16) & 0xFFFF) as i16 as i32;
                 Some(Pointer::Wheel(hit, delta))
             }
@@ -310,7 +348,12 @@ impl<H: Clone + PartialEq> Surface<H> {
                     uId: i + 1,
                     ..Default::default()
                 };
-                SendMessageW(self.tooltip, TTM_DELTOOLW, None, Some(LPARAM(&info as *const _ as isize)));
+                SendMessageW(
+                    self.tooltip,
+                    TTM_DELTOOLW,
+                    None,
+                    Some(LPARAM(&info as *const _ as isize)),
+                );
             }
             for (i, (rect, text)) in tips.iter().enumerate() {
                 let mut wide = crate::win::to_wide(text);
@@ -323,7 +366,12 @@ impl<H: Clone + PartialEq> Surface<H> {
                     lpszText: PWSTR(wide.as_mut_ptr()),
                     ..Default::default()
                 };
-                SendMessageW(self.tooltip, TTM_ADDTOOLW, None, Some(LPARAM(&info as *const _ as isize)));
+                SendMessageW(
+                    self.tooltip,
+                    TTM_ADDTOOLW,
+                    None,
+                    Some(LPARAM(&info as *const _ as isize)),
+                );
             }
         }
         self.tips = tips;

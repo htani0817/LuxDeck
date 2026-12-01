@@ -8,13 +8,20 @@ mod service;
 mod ui;
 mod win;
 
-use windows::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, WAIT_OBJECT_0};
+use windows::Win32::Foundation::{
+    CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, WAIT_OBJECT_0,
+};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx};
 use windows::Win32::System::Threading::{
-    CreateEventW, CreateMutexW, EVENT_MODIFY_STATE, INFINITE, OpenEventW, SetEvent, WaitForSingleObject,
+    CreateEventW, CreateMutexW, EVENT_MODIFY_STATE, INFINITE, OpenEventW, SetEvent,
+    WaitForSingleObject,
 };
-use windows::Win32::UI::Controls::{ICC_BAR_CLASSES, ICC_STANDARD_CLASSES, INITCOMMONCONTROLSEX, InitCommonControlsEx};
-use windows::Win32::UI::WindowsAndMessaging::{DispatchMessageW, GetMessageW, MSG, TranslateMessage};
+use windows::Win32::UI::Controls::{
+    ICC_BAR_CLASSES, ICC_STANDARD_CLASSES, INITCOMMONCONTROLSEX, InitCommonControlsEx,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    DispatchMessageW, GetMessageW, MSG, TranslateMessage,
+};
 use windows::core::w;
 
 use crate::core::settings::AppTheme;
@@ -83,7 +90,10 @@ fn already_running() -> bool {
 /// 2 つめの起動から知らせを受けたら、フライアウトを開く。
 fn listen_activate() {
     // SAFETY: 自動で戻るイベント。スレッドはプロセスが終わるまで待ち続ける
-    let Ok(event) = (unsafe { CreateEventW(None, false, false, w!("Local\\LuxDeck.Activate")) }) else { return };
+    let Ok(event) = (unsafe { CreateEventW(None, false, false, w!("Local\\LuxDeck.Activate")) })
+    else {
+        return;
+    };
     let raw = event.0 as isize;
     std::thread::spawn(move || {
         let event = HANDLE(raw as *mut _);
@@ -124,7 +134,14 @@ fn main() {
         } else if let Some((at, page)) = &args.settings {
             app.open_settings_at(page.as_deref(), Some(*at));
         } else if let Some(at) = args.osd {
-            app.osd.show(OsdMessage { glyph: ui::glyph::BRIGHTNESS, text: "明るさ".into(), value: Some(60) }, at);
+            app.osd.show(
+                OsdMessage {
+                    glyph: ui::glyph::BRIGHTNESS,
+                    text: "明るさ".into(),
+                    value: Some(60),
+                },
+                at,
+            );
         } else if args.open_settings {
             app.open_settings(None);
         } else if args.show {

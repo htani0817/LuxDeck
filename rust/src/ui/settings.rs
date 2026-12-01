@@ -3,13 +3,14 @@
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetKeyState, SetFocus, VK_BACK, VK_CONTROL, VK_ESCAPE, VK_LWIN, VK_MENU, VK_RETURN, VK_RWIN, VK_SHIFT,
+    GetKeyState, SetFocus, VK_BACK, VK_CONTROL, VK_ESCAPE, VK_LWIN, VK_MENU, VK_RETURN, VK_RWIN,
+    VK_SHIFT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CW_USEDEFAULT, CreateWindowExW, MINMAXINFO, SW_SHOWNOACTIVATE, SW_SHOWNORMAL, SWP_NOACTIVATE, SWP_NOZORDER,
-    SetForegroundWindow, SetWindowPos, ShowWindow, WA_INACTIVE, WM_ACTIVATE, WM_CLOSE, WM_COMMAND, WM_DPICHANGED,
-    WM_ERASEBKGND, WM_GETMINMAXINFO, WM_KEYDOWN, WM_KEYUP, WM_PAINT, WM_SYSKEYDOWN, WM_SYSKEYUP, WS_CLIPCHILDREN,
-    WS_OVERLAPPEDWINDOW,
+    CW_USEDEFAULT, CreateWindowExW, MINMAXINFO, SW_SHOWNOACTIVATE, SW_SHOWNORMAL, SWP_NOACTIVATE,
+    SWP_NOZORDER, SetForegroundWindow, SetWindowPos, ShowWindow, WA_INACTIVE, WM_ACTIVATE,
+    WM_CLOSE, WM_COMMAND, WM_DPICHANGED, WM_ERASEBKGND, WM_GETMINMAXINFO, WM_KEYDOWN, WM_KEYUP,
+    WM_PAINT, WM_SYSKEYDOWN, WM_SYSKEYUP, WS_CLIPCHILDREN, WS_OVERLAPPEDWINDOW,
 };
 
 use super::edit::{self, Edits};
@@ -22,8 +23,8 @@ use crate::app::{self, App};
 use crate::core::hotkey::{Gesture, HotkeyAction, HotkeyBinding, Modifiers, is_modifier_key};
 use crate::core::settings::{AdjustTarget, AppTheme};
 use crate::log;
-use crate::win::menu::{Align as MenuAlign, Menu};
 use crate::win;
+use crate::win::menu::{Align as MenuAlign, Menu};
 
 const NAV_W: f32 = 240.0;
 const WINDOW_W: f32 = 1040.0;
@@ -235,7 +236,15 @@ pub fn handle(app: &mut App, msg: u32, wparam: WPARAM, lparam: LPARAM) -> Option
             // SAFETY: Windows が渡す、新しい拡大率に合わせた位置
             if let Some(r) = unsafe { (lparam.0 as *const RECT).as_ref() } {
                 let _ = unsafe {
-                    SetWindowPos(w.s.hwnd, None, r.left, r.top, r.right - r.left, r.bottom - r.top, SWP_NOZORDER | SWP_NOACTIVATE)
+                    SetWindowPos(
+                        w.s.hwnd,
+                        None,
+                        r.left,
+                        r.top,
+                        r.right - r.left,
+                        r.bottom - r.top,
+                        SWP_NOZORDER | SWP_NOACTIVATE,
+                    )
                 };
             }
             w.s.invalidate();
@@ -284,10 +293,10 @@ pub fn handle(app: &mut App, msg: u32, wparam: WPARAM, lparam: LPARAM) -> Option
                 let text = edit::text(hwnd);
                 commit_edit(app, key, text);
             }
-            if code == edit::EN_SETFOCUS || code == edit::EN_KILLFOCUS {
-                if let Some(w) = window(app) {
-                    w.s.invalidate();
-                }
+            if (code == edit::EN_SETFOCUS || code == edit::EN_KILLFOCUS)
+                && let Some(w) = window(app)
+            {
+                w.s.invalidate();
             }
             Some(LRESULT(0))
         }
@@ -324,7 +333,13 @@ fn on_record_key(app: &mut App, vk: u32) {
         stop_recording(app, None);
     } else if vk == VK_BACK.0 as u32 && modifiers.is_empty() {
         // Backspace だけを押したら割り当てを外す
-        stop_recording(app, Some(Gesture { modifiers: Modifiers::NONE, vk: 0 }));
+        stop_recording(
+            app,
+            Some(Gesture {
+                modifiers: Modifiers::NONE,
+                vk: 0,
+            }),
+        );
     } else if is_modifier_key(vk) {
         if let Some(w) = window(app) {
             w.partial = modifiers;
@@ -387,7 +402,13 @@ fn focus_window(app: &mut App) {
 fn current_text(app: &App, key: &EditKey) -> String {
     match key {
         EditKey::MonitorName(id) => app.settings.display_name(id).unwrap_or("").to_string(),
-        EditKey::PresetName(id) => app.settings.presets.iter().find(|p| &p.id == id).map(|p| p.name.clone()).unwrap_or_default(),
+        EditKey::PresetName(id) => app
+            .settings
+            .presets
+            .iter()
+            .find(|p| &p.id == id)
+            .map(|p| p.name.clone())
+            .unwrap_or_default(),
     }
 }
 
@@ -412,7 +433,9 @@ fn commit_edit(app: &mut App, key: EditKey, text: String) {
             }
         }
         EditKey::PresetName(id) => {
-            let Some(preset) = app.settings.presets.iter_mut().find(|p| p.id == id) else { return };
+            let Some(preset) = app.settings.presets.iter_mut().find(|p| p.id == id) else {
+                return;
+            };
             if name.is_empty() {
                 // 名前は空にできない。元に戻す
                 let old = preset.name.clone();
@@ -441,7 +464,8 @@ fn on_pointer(app: &mut App, event: Pointer<Hit>) {
         Pointer::Wheel(_, delta) => {
             let Some(w) = window(app) else { return };
             let (_, h) = w.s.size();
-            w.scroll = (w.scroll - delta as f32 / 120.0 * 64.0).clamp(0.0, (w.content_h - h).max(0.0));
+            w.scroll =
+                (w.scroll - delta as f32 / 120.0 * 64.0).clamp(0.0, (w.content_h - h).max(0.0));
             w.s.invalidate();
         }
         Pointer::Drag(..) | Pointer::Release(_) => {}
@@ -451,10 +475,21 @@ fn on_pointer(app: &mut App, event: Pointer<Hit>) {
 /// 押した部品の下に一覧（メニュー）を出す。
 fn popup(app: &mut App, hit: &Hit, menu: Menu) {
     let Some(w) = window(app) else { return };
-    let Some(rect) = w.s.ui.regions.iter().find(|r| &r.hit == hit).map(|r| r.rect) else { return };
+    let Some(rect) =
+        w.s.ui
+            .regions
+            .iter()
+            .find(|r| &r.hit == hit)
+            .map(|r| r.rect)
+    else {
+        return;
+    };
     let scale = w.s.scale();
     let hwnd = w.s.hwnd;
-    let mut p = POINT { x: (rect.x * scale).round() as i32, y: ((rect.bottom() + 2.0) * scale).round() as i32 };
+    let mut p = POINT {
+        x: (rect.x * scale).round() as i32,
+        y: ((rect.bottom() + 2.0) * scale).round() as i32,
+    };
     // SAFETY: 受け取り先は手元の変数
     let _ = unsafe { ClientToScreen(hwnd, &mut p) };
     app::show_menu(menu, hwnd, p, MenuAlign::TopLeft);
@@ -477,7 +512,11 @@ fn on_click(app: &mut App, hit: Hit) {
         Hit::Theme => {
             let current = app.settings.general.theme;
             let mut menu = Menu::default();
-            for (theme, label) in [(AppTheme::System, "システムに合わせる"), (AppTheme::Dark, "ダーク"), (AppTheme::Light, "ライト")] {
+            for (theme, label) in [
+                (AppTheme::System, "システムに合わせる"),
+                (AppTheme::Dark, "ダーク"),
+                (AppTheme::Light, "ライト"),
+            ] {
                 menu.add_checked(label, current == theme, move |app: &mut App| {
                     app.settings.general.theme = theme;
                     app.settings_changed();
@@ -496,7 +535,8 @@ fn on_click(app: &mut App, hit: Hit) {
             app.settings_changed();
         }
         Hit::AllSlider => {
-            app.settings.general.show_all_monitors_slider = !app.settings.general.show_all_monitors_slider;
+            app.settings.general.show_all_monitors_slider =
+                !app.settings.general.show_all_monitors_slider;
             app.settings_changed();
         }
         Hit::StepDown | Hit::StepUp => {
@@ -508,7 +548,10 @@ fn on_click(app: &mut App, hit: Hit) {
         Hit::AdjustTarget => {
             let current = app.settings.general.adjust_target;
             let mut menu = Menu::default();
-            for (target, label) in [(AdjustTarget::All, "すべてのモニター"), (AdjustTarget::UnderCursor, "マウスポインターがあるモニター")] {
+            for (target, label) in [
+                (AdjustTarget::All, "すべてのモニター"),
+                (AdjustTarget::UnderCursor, "マウスポインターがあるモニター"),
+            ] {
                 menu.add_checked(label, current == target, move |app: &mut App| {
                     app.settings.general.adjust_target = target;
                     app.settings_changed();
@@ -521,7 +564,9 @@ fn on_click(app: &mut App, hit: Hit) {
             app.settings_changed();
         }
         Hit::HotkeyAction(id) => {
-            let Some(current) = binding_mut(app, id).map(|b| b.action) else { return };
+            let Some(current) = binding_mut(app, id).map(|b| b.action) else {
+                return;
+            };
             let mut menu = Menu::default();
             for (action, label) in HotkeyAction::ALL {
                 let id = id.clone();
@@ -540,12 +585,16 @@ fn on_click(app: &mut App, hit: Hit) {
             for preset in &app.settings.presets {
                 let id = id.clone();
                 let pid = preset.id.clone();
-                menu.add_checked(preset.name.clone(), current.as_deref() == Some(preset.id.as_str()), move |app: &mut App| {
-                    if let Some(b) = binding_mut(app, &id) {
-                        b.preset_id = Some(pid);
-                    }
-                    app.settings_changed();
-                });
+                menu.add_checked(
+                    preset.name.clone(),
+                    current.as_deref() == Some(preset.id.as_str()),
+                    move |app: &mut App| {
+                        if let Some(b) = binding_mut(app, &id) {
+                            b.preset_id = Some(pid);
+                        }
+                        app.settings_changed();
+                    },
+                );
             }
             if app.settings.presets.is_empty() {
                 menu.add_disabled("保存したプリセットはありません");
@@ -575,7 +624,10 @@ fn on_click(app: &mut App, hit: Hit) {
             app.settings_changed();
         }
         Hit::AddHotkey => {
-            app.settings.hotkeys.push(HotkeyBinding { action: HotkeyAction::BrightnessUp, ..Default::default() });
+            app.settings.hotkeys.push(HotkeyBinding {
+                action: HotkeyAction::BrightnessUp,
+                ..Default::default()
+            });
             app.settings_changed();
         }
         Hit::MonitorVisible(id) => {
@@ -588,7 +640,10 @@ fn on_click(app: &mut App, hit: Hit) {
         Hit::PresetOverwrite(id) => {
             let current = app.service.capture(&app.settings);
             if let Some(preset) = app.settings.presets.iter_mut().find(|p| &p.id == id) {
-                preset.monitors = current.into_iter().map(|(k, v)| (k, crate::core::brightness::clamp(v))).collect();
+                preset.monitors = current
+                    .into_iter()
+                    .map(|(k, v)| (k, crate::core::brightness::clamp(v)))
+                    .collect();
             }
             app.settings_changed();
         }
@@ -631,18 +686,31 @@ struct L {
 }
 
 fn toggle_width(labels: (&str, &str)) -> f32 {
-    40.0 + 12.0 + gfx::measure(labels.0, BODY).max(gfx::measure(labels.1, BODY)).ceil()
+    40.0 + 12.0
+        + gfx::measure(labels.0, BODY)
+            .max(gfx::measure(labels.1, BODY))
+            .ceil()
 }
 
 fn section(p: &mut P<Hit>, l: &mut L, text: &str) {
     l.y += 20.0;
-    p.text(Rect::new(l.x + 1.0, l.y, l.w, 20.0), text, BODY_STRONG, p.t.text);
+    p.text(
+        Rect::new(l.x + 1.0, l.y, l.w, 20.0),
+        text,
+        BODY_STRONG,
+        p.t.text,
+    );
     l.y += 26.0;
 }
 
 fn note(p: &mut P<Hit>, l: &mut L, text: &str) {
     let h = gfx::wrapped_height(text, CAPTION, l.w - 2.0);
-    p.c.text_wrapped(Rect::new(l.x + 2.0, l.y, l.w - 2.0, h), text, CAPTION, p.t.text_secondary);
+    p.c.text_wrapped(
+        Rect::new(l.x + 2.0, l.y, l.w - 2.0, h),
+        text,
+        CAPTION,
+        p.t.text_secondary,
+    );
     l.y += h + 8.0;
 }
 
@@ -651,15 +719,30 @@ fn card(p: &mut P<Hit>, l: &mut L, icon: char, header: &str, desc: &str, control
     let t = p.t;
     let text_x = l.x + 16.0 + 20.0 + 16.0;
     let text_w = (l.right() - 16.0 - control_w - 16.0 - text_x).max(80.0);
-    let desc_h = if desc.is_empty() { 0.0 } else { gfx::wrapped_height(desc, CAPTION, text_w) };
+    let desc_h = if desc.is_empty() {
+        0.0
+    } else {
+        gfx::wrapped_height(desc, CAPTION, text_w)
+    };
     let h = (12.0 + 20.0 + desc_h + 12.0).max(68.0);
     let r = Rect::new(l.x, l.y, l.w, h);
     p.card(r);
     p.c.glyph(Rect::new(l.x + 16.0, r.y, 20.0, h), icon, 20.0, t.text);
     let top = r.y + (h - 20.0 - desc_h) / 2.0;
-    p.c.text(Rect::new(text_x, top, text_w, 20.0), header, BODY, t.text, Align::Left);
+    p.c.text(
+        Rect::new(text_x, top, text_w, 20.0),
+        header,
+        BODY,
+        t.text,
+        Align::Left,
+    );
     if desc_h > 0.0 {
-        p.c.text_wrapped(Rect::new(text_x, top + 20.0, text_w, desc_h), desc, CAPTION, t.text_secondary);
+        p.c.text_wrapped(
+            Rect::new(text_x, top + 20.0, text_w, desc_h),
+            desc,
+            CAPTION,
+            t.text_secondary,
+        );
     }
     l.y += h + 4.0;
     r
@@ -672,19 +755,46 @@ impl L {
 }
 
 /// 入力欄（枠を描き、中に EDIT を置く）。スクロールで見えなくなったら EDIT を隠す。
-fn edit_box(p: &mut P<Hit>, ctx: &mut Ctx, r: Rect, key: EditKey, initial: &str, placeholder: &str) {
+fn edit_box(
+    p: &mut P<Hit>,
+    ctx: &mut Ctx,
+    r: Rect,
+    key: EditKey,
+    initial: &str,
+    placeholder: &str,
+) {
     let focused = ctx.edits.is_focused(&key);
     p.input_box(r, focused);
     let shown = r.offset(p.c.dx, p.c.dy);
     let visible = shown.y >= ctx.view.y && shown.bottom() <= ctx.view.bottom();
     let er = widgets::edit_rect(r, p.c, ctx.scale);
-    ctx.edits.place(ctx.hwnd, key, er, visible, initial, placeholder, ctx.dpi);
+    ctx.edits
+        .place(ctx.hwnd, key, er, visible, initial, placeholder, ctx.dpi);
 }
 
 fn paint(app: &mut App) {
-    let App { settings_window, settings, service, theme, hotkeys, .. } = app;
-    let Some(w) = settings_window.as_mut() else { return };
-    let SettingsWindow { s, edits, page, scroll, content_h, recording, partial, invalid, .. } = w;
+    let App {
+        settings_window,
+        settings,
+        service,
+        theme,
+        hotkeys,
+        ..
+    } = app;
+    let Some(w) = settings_window.as_mut() else {
+        return;
+    };
+    let SettingsWindow {
+        s,
+        edits,
+        page,
+        scroll,
+        content_h,
+        recording,
+        partial,
+        invalid,
+        ..
+    } = w;
     let hwnd = s.hwnd;
     let dpi = s.dpi();
     let scale = dpi as f32 / 96.0;
@@ -693,10 +803,20 @@ fn paint(app: &mut App) {
     let scroll_y = *scroll;
     let page = *page;
     let results = hotkeys.as_ref().map(|h| &h.results);
-    let rec = RecordState { id: recording.as_deref(), partial: *partial, invalid: *invalid };
+    let rec = RecordState {
+        id: recording.as_deref(),
+        partial: *partial,
+        invalid: *invalid,
+    };
     edits.begin();
     let view = Rect::new(NAV_W, 0.0, (ww - NAV_W).max(0.0), wh);
-    let mut ctx = Ctx { edits, hwnd, dpi, scale, view };
+    let mut ctx = Ctx {
+        edits,
+        hwnd,
+        dpi,
+        scale,
+        view,
+    };
     let mut total = 0.0;
     s.paint(|c: &mut Canvas, ui: &mut Ui<Hit>| {
         c.clear(theme.background);
@@ -707,8 +827,18 @@ fn paint(app: &mut App) {
         p.ui.clip = Some(view);
         p.c.translate(0.0, -scroll_y);
         let cw = (ww - NAV_W - 72.0).clamp(200.0, 1000.0);
-        let mut l = L { x: NAV_W + 36.0, w: cw, y: 8.0 + 12.0 };
-        p.c.text(Rect::new(l.x, l.y, l.w, 40.0), page.title(), TITLE, theme.text, Align::Left);
+        let mut l = L {
+            x: NAV_W + 36.0,
+            w: cw,
+            y: 8.0 + 12.0,
+        };
+        p.c.text(
+            Rect::new(l.x, l.y, l.w, 40.0),
+            page.title(),
+            TITLE,
+            theme.text,
+            Align::Left,
+        );
         l.y += 40.0 + 16.0;
         match page {
             Page::General => draw_general(&mut p, &mut l, settings),
@@ -750,8 +880,19 @@ fn draw_nav(p: &mut P<Hit>, page: Page, h: f32) {
         if selected {
             p.c.fill_round(Rect::new(r.x, r.y + 10.0, 3.0, 16.0), 1.5, t.accent);
         }
-        p.c.glyph(Rect::new(r.x + 14.0, r.y, 16.0, 36.0), target.glyph(), 16.0, t.text);
-        p.c.text(Rect::new(r.x + 46.0, r.y, r.w - 52.0, 36.0), target.title(), BODY, t.text, Align::Left);
+        p.c.glyph(
+            Rect::new(r.x + 14.0, r.y, 16.0, 36.0),
+            target.glyph(),
+            16.0,
+            t.text,
+        );
+        p.c.text(
+            Rect::new(r.x + 46.0, r.y, r.w - 52.0, 36.0),
+            target.title(),
+            BODY,
+            t.text,
+            Align::Left,
+        );
         p.region(r, hit, None);
     };
     let mut y = 12.0;
@@ -773,14 +914,44 @@ fn draw_general(p: &mut P<Hit>, l: &mut L, settings: &crate::core::settings::App
         AppTheme::Light => "ライト",
     };
     let combo_w = 200.0;
-    let r = card(p, l, glyph::THEME, "テーマ", "ダークは黒、ライトは白の背景で表示します。", combo_w);
-    p.combo(Rect::new(r.right() - 16.0 - combo_w, r.y + (r.h - 32.0) / 2.0, combo_w, 32.0), theme_label, false, Hit::Theme);
+    let r = card(
+        p,
+        l,
+        glyph::THEME,
+        "テーマ",
+        "ダークは黒、ライトは白の背景で表示します。",
+        combo_w,
+    );
+    p.combo(
+        Rect::new(
+            r.right() - 16.0 - combo_w,
+            r.y + (r.h - 32.0) / 2.0,
+            combo_w,
+            32.0,
+        ),
+        theme_label,
+        false,
+        Hit::Theme,
+    );
 
     section(p, l, "起動");
     let on_off = ("オン", "オフ");
     let tw = toggle_width(on_off);
-    let r = card(p, l, glyph::POWER, "Windows の起動時に LuxDeck を開始する", "サインインすると通知領域に常駐します。", tw);
-    p.toggle(r.right() - 16.0, r.y + r.h / 2.0, g.launch_at_startup, on_off, Hit::Startup);
+    let r = card(
+        p,
+        l,
+        glyph::POWER,
+        "Windows の起動時に LuxDeck を開始する",
+        "サインインすると通知領域に常駐します。",
+        tw,
+    );
+    p.toggle(
+        r.right() - 16.0,
+        r.y + r.h / 2.0,
+        g.launch_at_startup,
+        on_off,
+        Hit::Startup,
+    );
 
     section(p, l, "フライアウト");
     let r = card(
@@ -791,7 +962,13 @@ fn draw_general(p: &mut P<Hit>, l: &mut L, settings: &crate::core::settings::App
         "明るさを変えられるモニターが 2 台以上あるとき、一番上にまとめて動かすスライダーを出します。",
         tw,
     );
-    p.toggle(r.right() - 16.0, r.y + r.h / 2.0, g.show_all_monitors_slider, on_off, Hit::AllSlider);
+    p.toggle(
+        r.right() - 16.0,
+        r.y + r.h / 2.0,
+        g.show_all_monitors_slider,
+        on_off,
+        Hit::AllSlider,
+    );
 
     section(p, l, "ホイールとホットキー");
     let stepper_w = 128.0;
@@ -803,12 +980,35 @@ fn draw_general(p: &mut P<Hit>, l: &mut L, settings: &crate::core::settings::App
         "トレイアイコン・スライダーの上でホイールを回したときと、明るさのホットキーで使います。",
         stepper_w,
     );
-    let box_r = Rect::new(r.right() - 16.0 - stepper_w, r.y + (r.h - 32.0) / 2.0, stepper_w, 32.0);
+    let box_r = Rect::new(
+        r.right() - 16.0 - stepper_w,
+        r.y + (r.h - 32.0) / 2.0,
+        stepper_w,
+        32.0,
+    );
     p.c.fill_round(box_r, widgets::CONTROL_RADIUS, t.input);
     p.c.stroke_round(box_r, widgets::CONTROL_RADIUS, t.control_stroke, 1.0);
-    p.c.text(Rect::new(box_r.x + 12.0, box_r.y, 40.0, 32.0), &g.step_percent.to_string(), BODY, t.text, Align::Left);
-    p.icon_button(Rect::new(box_r.right() - 64.0, box_r.y, 32.0, 32.0), glyph::REMOVE, 12.0, Hit::StepDown, "小さくする");
-    p.icon_button(Rect::new(box_r.right() - 32.0, box_r.y, 32.0, 32.0), glyph::ADD, 12.0, Hit::StepUp, "大きくする");
+    p.c.text(
+        Rect::new(box_r.x + 12.0, box_r.y, 40.0, 32.0),
+        &g.step_percent.to_string(),
+        BODY,
+        t.text,
+        Align::Left,
+    );
+    p.icon_button(
+        Rect::new(box_r.right() - 64.0, box_r.y, 32.0, 32.0),
+        glyph::REMOVE,
+        12.0,
+        Hit::StepDown,
+        "小さくする",
+    );
+    p.icon_button(
+        Rect::new(box_r.right() - 32.0, box_r.y, 32.0, 32.0),
+        glyph::ADD,
+        12.0,
+        Hit::StepUp,
+        "大きくする",
+    );
 
     let target_label = match g.adjust_target {
         AdjustTarget::All => "すべてのモニター",
@@ -823,10 +1023,33 @@ fn draw_general(p: &mut P<Hit>, l: &mut L, settings: &crate::core::settings::App
         "トレイアイコンの上でのホイールと、明るさのホットキーで変えるモニターです。",
         target_w,
     );
-    p.combo(Rect::new(r.right() - 16.0 - target_w, r.y + (r.h - 32.0) / 2.0, target_w, 32.0), target_label, false, Hit::AdjustTarget);
+    p.combo(
+        Rect::new(
+            r.right() - 16.0 - target_w,
+            r.y + (r.h - 32.0) / 2.0,
+            target_w,
+            32.0,
+        ),
+        target_label,
+        false,
+        Hit::AdjustTarget,
+    );
 
-    let r = card(p, l, glyph::MONITOR, "画面下に通知（OSD）を表示する", "ホットキーで明るさやプリセットを変えたときに表示します。", tw);
-    p.toggle(r.right() - 16.0, r.y + r.h / 2.0, g.show_osd, on_off, Hit::ShowOsd);
+    let r = card(
+        p,
+        l,
+        glyph::MONITOR,
+        "画面下に通知（OSD）を表示する",
+        "ホットキーで明るさやプリセットを変えたときに表示します。",
+        tw,
+    );
+    p.toggle(
+        r.right() - 16.0,
+        r.y + r.h / 2.0,
+        g.show_osd,
+        on_off,
+        Hit::ShowOsd,
+    );
 }
 
 fn draw_hotkeys(
@@ -851,7 +1074,13 @@ fn draw_hotkeys(
             if rec.invalid {
                 "Ctrl・Alt・Shift・Win のどれかと組み合わせてください".to_string()
             } else if !rec.partial.is_empty() {
-                format!("{} + ...", Gesture { modifiers: rec.partial, vk: 0 })
+                format!(
+                    "{} + ...",
+                    Gesture {
+                        modifiers: rec.partial,
+                        vk: 0
+                    }
+                )
             } else {
                 "キーを押してください（Esc で取り消し）".to_string()
             }
@@ -878,15 +1107,29 @@ fn draw_hotkeys(
 
         // 左: する操作（とプリセット）
         let top = r.y + 12.0;
-        p.combo(Rect::new(r.x + 16.0, top, action_w, 32.0), b.action.label(), false, Hit::HotkeyAction(b.id.clone()));
+        p.combo(
+            Rect::new(r.x + 16.0, top, action_w, 32.0),
+            b.action.label(),
+            false,
+            Hit::HotkeyAction(b.id.clone()),
+        );
         if show_preset {
-            let name = b.preset_id.as_deref().and_then(|id| settings.presets.iter().find(|p| p.id == id)).map(|p| p.name.as_str());
+            let name = b
+                .preset_id
+                .as_deref()
+                .and_then(|id| settings.presets.iter().find(|p| p.id == id))
+                .map(|p| p.name.as_str());
             let pr = if side_by_side {
                 Rect::new(r.x + 16.0 + action_w + 8.0, top, 200.0, 32.0)
             } else {
                 Rect::new(r.x + 16.0, top + 40.0, action_w, 32.0)
             };
-            p.combo(pr, name.unwrap_or("プリセットを選択"), name.is_none(), Hit::HotkeyPreset(b.id.clone()));
+            p.combo(
+                pr,
+                name.unwrap_or("プリセットを選択"),
+                name.is_none(),
+                Hit::HotkeyPreset(b.id.clone()),
+            );
         }
         if failed {
             let ey = r.bottom() - 12.0 - 16.0;
@@ -902,9 +1145,21 @@ fn draw_hotkeys(
         // 右: キー・オンオフ・削除
         let cy = r.y + h / 2.0;
         let del = Rect::new(r.right() - 12.0 - 32.0, cy - 16.0, 32.0, 32.0);
-        p.icon_button(del, glyph::DELETE, 14.0, Hit::HotkeyDelete(b.id.clone()), "削除");
+        p.icon_button(
+            del,
+            glyph::DELETE,
+            14.0,
+            Hit::HotkeyDelete(b.id.clone()),
+            "削除",
+        );
         let toggle_right = del.x - 12.0;
-        p.toggle(toggle_right, cy, b.enabled, on_off, Hit::HotkeyEnabled(b.id.clone()));
+        p.toggle(
+            toggle_right,
+            cy,
+            b.enabled,
+            on_off,
+            Hit::HotkeyEnabled(b.id.clone()),
+        );
         let rr = Rect::new(toggle_right - tw - 12.0 - rec_w, cy - 16.0, rec_w, 32.0);
         let hit = Hit::Recorder(b.id.clone());
         if recording {
@@ -920,16 +1175,39 @@ fn draw_hotkeys(
             p.c.fill_round(rr, widgets::CONTROL_RADIUS, fill);
             p.c.stroke_round(rr, widgets::CONTROL_RADIUS, t.control_stroke, 1.0);
         }
-        p.c.glyph(Rect::new(rr.x + 11.0, rr.y, 14.0, 32.0), glyph::KEYBOARD, 14.0, t.text_secondary);
-        let color = if recording || b.virtual_key == 0 { t.text_secondary } else { t.text };
-        p.c.text(Rect::new(rr.x + 33.0, rr.y, rr.w - 44.0, 32.0), &rec_text, BODY, color, Align::Left);
+        p.c.glyph(
+            Rect::new(rr.x + 11.0, rr.y, 14.0, 32.0),
+            glyph::KEYBOARD,
+            14.0,
+            t.text_secondary,
+        );
+        let color = if recording || b.virtual_key == 0 {
+            t.text_secondary
+        } else {
+            t.text
+        };
+        p.c.text(
+            Rect::new(rr.x + 33.0, rr.y, rr.w - 44.0, 32.0),
+            &rec_text,
+            BODY,
+            color,
+            Align::Left,
+        );
         p.region(rr, hit, None);
 
         l.y += h + 4.0;
     }
     l.y += 8.0;
     let bw = P::<Hit>::button_width("ホットキーを追加", Some(glyph::ADD), None);
-    p.button(Rect::new(l.x, l.y, bw, 32.0), "ホットキーを追加", Some(glyph::ADD), None, Hit::AddHotkey, false, true);
+    p.button(
+        Rect::new(l.x, l.y, bw, 32.0),
+        "ホットキーを追加",
+        Some(glyph::ADD),
+        None,
+        Hit::AddHotkey,
+        false,
+        true,
+    );
     l.y += 32.0;
 }
 
@@ -948,8 +1226,17 @@ fn draw_monitors(
     );
     l.y += 4.0;
     if service.all.is_empty() {
-        let text = if service.scanning { "モニターを探しています..." } else { "モニターが見つかりません。" };
-        p.text(Rect::new(l.x + 2.0, l.y, l.w, 20.0), text, BODY, t.text_secondary);
+        let text = if service.scanning {
+            "モニターを探しています..."
+        } else {
+            "モニターが見つかりません。"
+        };
+        p.text(
+            Rect::new(l.x + 2.0, l.y, l.w, 20.0),
+            text,
+            BODY,
+            t.text_secondary,
+        );
         l.y += 28.0;
     }
     let labels = ("表示", "隠す");
@@ -957,7 +1244,11 @@ fn draw_monitors(
     let edit_w = 220.0;
     for m in &service.all {
         let desc = if m.is_supported() {
-            let contrast = if m.has_contrast { "（コントラストも変更可）" } else { "" };
+            let contrast = if m.has_contrast {
+                "（コントラストも変更可）"
+            } else {
+                ""
+            };
             format!("{}・{}{}", m.info.label, m.kind(), contrast)
         } else {
             format!(
@@ -966,18 +1257,51 @@ fn draw_monitors(
             )
         };
         let control_w = edit_w + 16.0 + tw;
-        let r = card(p, l, glyph::for_monitor(m.info.is_internal), m.default_name(), &desc, control_w);
+        let r = card(
+            p,
+            l,
+            glyph::for_monitor(m.info.is_internal),
+            m.default_name(),
+            &desc,
+            control_w,
+        );
         let cy = r.y + r.h / 2.0;
         let visible = !settings.is_hidden(m.id());
-        p.toggle(r.right() - 16.0, cy, visible, labels, Hit::MonitorVisible(m.id().to_string()));
-        let er = Rect::new(r.right() - 16.0 - tw - 16.0 - edit_w, cy - 16.0, edit_w, 32.0);
+        p.toggle(
+            r.right() - 16.0,
+            cy,
+            visible,
+            labels,
+            Hit::MonitorVisible(m.id().to_string()),
+        );
+        let er = Rect::new(
+            r.right() - 16.0 - tw - 16.0 - edit_w,
+            cy - 16.0,
+            edit_w,
+            32.0,
+        );
         let initial = settings.display_name(m.id()).unwrap_or("");
-        edit_box(p, ctx, er, EditKey::MonitorName(m.id().to_string()), initial, m.default_name());
+        edit_box(
+            p,
+            ctx,
+            er,
+            EditKey::MonitorName(m.id().to_string()),
+            initial,
+            m.default_name(),
+        );
     }
 
     section(p, l, "見つからないとき");
     let bw = P::<Hit>::button_width("モニターを探し直す", Some(glyph::REFRESH), None);
-    p.button(Rect::new(l.x, l.y, bw, 32.0), "モニターを探し直す", Some(glyph::REFRESH), None, Hit::Rescan, false, true);
+    p.button(
+        Rect::new(l.x, l.y, bw, 32.0),
+        "モニターを探し直す",
+        Some(glyph::REFRESH),
+        None,
+        Hit::Rescan,
+        false,
+        true,
+    );
     l.y += 32.0;
 }
 
@@ -996,7 +1320,12 @@ fn draw_presets(
     );
     l.y += 4.0;
     if settings.presets.is_empty() {
-        p.text(Rect::new(l.x + 2.0, l.y, l.w, 20.0), "プリセットはまだありません。", BODY, t.text_secondary);
+        p.text(
+            Rect::new(l.x + 2.0, l.y, l.w, 20.0),
+            "プリセットはまだありません。",
+            BODY,
+            t.text_secondary,
+        );
         l.y += 28.0;
     }
     let apply_w = P::<Hit>::button_width("適用", None, None).max(64.0);
@@ -1015,47 +1344,127 @@ fn draw_presets(
                 format!("{name} {percent}%")
             })
             .collect();
-        let desc = if parts.is_empty() { "モニターの値がありません".to_string() } else { parts.join("・") };
+        let desc = if parts.is_empty() {
+            "モニターの値がありません".to_string()
+        } else {
+            parts.join("・")
+        };
         let left_w = (l.w - 16.0 - 16.0 - right_w - 16.0).max(200.0);
         let desc_h = gfx::wrapped_height(&desc, CAPTION, left_w);
         let h = 12.0 + 32.0 + 4.0 + desc_h + 12.0;
         let r = Rect::new(l.x, l.y, l.w, h);
         p.card(r);
         let er = Rect::new(r.x + 16.0, r.y + 12.0, left_w.min(320.0), 32.0);
-        edit_box(p, ctx, er, EditKey::PresetName(preset.id.clone()), &preset.name, "");
-        p.c.text_wrapped(Rect::new(r.x + 16.0, r.y + 12.0 + 32.0 + 4.0, left_w, desc_h), &desc, CAPTION, t.text_secondary);
+        edit_box(
+            p,
+            ctx,
+            er,
+            EditKey::PresetName(preset.id.clone()),
+            &preset.name,
+            "",
+        );
+        p.c.text_wrapped(
+            Rect::new(r.x + 16.0, r.y + 12.0 + 32.0 + 4.0, left_w, desc_h),
+            &desc,
+            CAPTION,
+            t.text_secondary,
+        );
 
         let cy = r.y + h / 2.0;
         let del = Rect::new(r.right() - 16.0 - 32.0, cy - 16.0, 32.0, 32.0);
-        p.icon_button(del, glyph::DELETE, 14.0, Hit::PresetDelete(preset.id.clone()), "削除");
+        p.icon_button(
+            del,
+            glyph::DELETE,
+            14.0,
+            Hit::PresetDelete(preset.id.clone()),
+            "削除",
+        );
         let over = Rect::new(del.x - 4.0 - 32.0, cy - 16.0, 32.0, 32.0);
-        p.icon_button(over, glyph::REFRESH, 14.0, Hit::PresetOverwrite(preset.id.clone()), "今の明るさで上書き");
+        p.icon_button(
+            over,
+            glyph::REFRESH,
+            14.0,
+            Hit::PresetOverwrite(preset.id.clone()),
+            "今の明るさで上書き",
+        );
         let apply = Rect::new(over.x - 8.0 - apply_w, cy - 16.0, apply_w, 32.0);
-        p.button(apply, "適用", None, None, Hit::PresetApply(preset.id.clone()), true, true);
+        p.button(
+            apply,
+            "適用",
+            None,
+            None,
+            Hit::PresetApply(preset.id.clone()),
+            true,
+            true,
+        );
         l.y += h + 4.0;
     }
     l.y += 8.0;
     let enabled = !service.capture(settings).is_empty();
     let bw = P::<Hit>::button_width("今の明るさを保存", Some(glyph::ADD), None);
-    p.button(Rect::new(l.x, l.y, bw, 32.0), "今の明るさを保存", Some(glyph::ADD), None, Hit::SavePreset, false, enabled);
+    p.button(
+        Rect::new(l.x, l.y, bw, 32.0),
+        "今の明るさを保存",
+        Some(glyph::ADD),
+        None,
+        Hit::SavePreset,
+        false,
+        enabled,
+    );
     l.y += 32.0;
 }
 
 fn draw_about(p: &mut P<Hit>, l: &mut L) {
     let t = p.t;
-    let version = format!("バージョン {}\nWindows 11 向けのモニター明るさ調整", env!("CARGO_PKG_VERSION"));
+    let version = format!(
+        "バージョン {}\nWindows 11 向けのモニター明るさ調整",
+        env!("CARGO_PKG_VERSION")
+    );
     card(p, l, glyph::BRIGHTNESS, "LuxDeck", &version, 0.0);
 
     section(p, l, "データの場所");
     let dir = log::data_dir().display().to_string();
     let open_w = P::<Hit>::button_width("開く", None, None).max(64.0);
     let r = card(p, l, glyph::FOLDER, "設定とログのフォルダー", &dir, open_w);
-    p.button(Rect::new(r.right() - 16.0 - open_w, r.y + (r.h - 32.0) / 2.0, open_w, 32.0), "開く", None, None, Hit::OpenFolder, false, true);
+    p.button(
+        Rect::new(
+            r.right() - 16.0 - open_w,
+            r.y + (r.h - 32.0) / 2.0,
+            open_w,
+            32.0,
+        ),
+        "開く",
+        None,
+        None,
+        Hit::OpenFolder,
+        false,
+        true,
+    );
 
     section(p, l, "終了");
     let quit_w = P::<Hit>::button_width("終了", None, None).max(64.0);
-    let r = card(p, l, glyph::POWER, "LuxDeck を終了する", "通知領域のアイコンも消えます。モニターの明るさはそのまま残ります。", quit_w);
-    p.button(Rect::new(r.right() - 16.0 - quit_w, r.y + (r.h - 32.0) / 2.0, quit_w, 32.0), "終了", None, None, Hit::Quit, false, true);
+    let r = card(
+        p,
+        l,
+        glyph::POWER,
+        "LuxDeck を終了する",
+        "通知領域のアイコンも消えます。モニターの明るさはそのまま残ります。",
+        quit_w,
+    );
+    p.button(
+        Rect::new(
+            r.right() - 16.0 - quit_w,
+            r.y + (r.h - 32.0) / 2.0,
+            quit_w,
+            32.0,
+        ),
+        "終了",
+        None,
+        None,
+        Hit::Quit,
+        false,
+        true,
+    );
 
     section(p, l, "注意");
     note(

@@ -3,7 +3,9 @@
 use std::collections::HashMap;
 
 use windows::Win32::Foundation::HWND;
-use windows::Win32::UI::Input::KeyboardAndMouse::{HOT_KEY_MODIFIERS, MOD_NOREPEAT, RegisterHotKey, UnregisterHotKey};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    HOT_KEY_MODIFIERS, MOD_NOREPEAT, RegisterHotKey, UnregisterHotKey,
+};
 
 use crate::core::hotkey::HotkeyBinding;
 use crate::log;
@@ -21,7 +23,13 @@ pub struct Hotkeys {
 
 impl Hotkeys {
     pub fn new(hwnd: HWND) -> Hotkeys {
-        Hotkeys { hwnd, registered: Vec::new(), results: HashMap::new(), applied: None, suspended: false }
+        Hotkeys {
+            hwnd,
+            registered: Vec::new(),
+            results: HashMap::new(),
+            applied: None,
+            suspended: false,
+        }
     }
 
     fn unregister_all(&mut self) {
@@ -48,11 +56,15 @@ impl Hotkeys {
                 modifiers |= MOD_NOREPEAT;
             }
             // SAFETY: 自分のウィンドウに登録する
-            let ok = unsafe { RegisterHotKey(Some(self.hwnd), id, modifiers, binding.virtual_key) }.is_ok();
+            let ok = unsafe { RegisterHotKey(Some(self.hwnd), id, modifiers, binding.virtual_key) }
+                .is_ok();
             if ok {
                 self.registered.push((id, binding.id.clone()));
             } else {
-                log::info(&format!("ホットキー {} を登録できませんでした（ほかのアプリが使用中）", binding.gesture()));
+                log::info(&format!(
+                    "ホットキー {} を登録できませんでした（ほかのアプリが使用中）",
+                    binding.gesture()
+                ));
             }
             self.results.insert(binding.id.clone(), ok);
         }
@@ -73,7 +85,10 @@ impl Hotkeys {
 
     /// WM_HOTKEY の番号から、設定の ID を引く。
     pub fn binding_id(&self, id: i32) -> Option<&str> {
-        self.registered.iter().find(|(i, _)| *i == id).map(|(_, b)| b.as_str())
+        self.registered
+            .iter()
+            .find(|(i, _)| *i == id)
+            .map(|(_, b)| b.as_str())
     }
 }
 

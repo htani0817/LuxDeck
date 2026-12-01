@@ -35,11 +35,19 @@ struct WriterState {
 
 impl Writer {
     fn new(backend: Arc<Backend>, contrast: bool, label: String) -> Arc<Writer> {
-        Arc::new(Writer { state: Mutex::default(), idle: Condvar::new(), backend, contrast, label })
+        Arc::new(Writer {
+            state: Mutex::default(),
+            idle: Condvar::new(),
+            backend,
+            contrast,
+            label,
+        })
     }
 
     fn post(self: &Arc<Self>, value: i32) {
-        let Ok(mut state) = self.state.lock() else { return };
+        let Ok(mut state) = self.state.lock() else {
+            return;
+        };
         state.pending = Some(value);
         if state.running {
             return;
@@ -52,7 +60,9 @@ impl Writer {
     fn run(&self) {
         loop {
             let value = {
-                let Ok(mut state) = self.state.lock() else { return };
+                let Ok(mut state) = self.state.lock() else {
+                    return;
+                };
                 match state.pending.take() {
                     Some(v) => v,
                     None => {
@@ -69,7 +79,11 @@ impl Writer {
                 self.backend.write_brightness(value);
             }
             if started.elapsed() > Duration::from_secs(2) {
-                log::info(&format!("{} の書き込みに {} ms かかりました", self.label, started.elapsed().as_millis()));
+                log::info(&format!(
+                    "{} の書き込みに {} ms かかりました",
+                    self.label,
+                    started.elapsed().as_millis()
+                ));
             }
         }
     }
@@ -117,8 +131,16 @@ impl Monitor {
         if let Some((backend, brightness, contrast)) = probe {
             let backend = Arc::new(backend);
             let label = &monitor.info.label;
-            monitor.brightness_writer = Some(Writer::new(backend.clone(), false, format!("{label} の明るさ")));
-            monitor.contrast_writer = Some(Writer::new(backend.clone(), true, format!("{label} のコントラスト")));
+            monitor.brightness_writer = Some(Writer::new(
+                backend.clone(),
+                false,
+                format!("{label} の明るさ"),
+            ));
+            monitor.contrast_writer = Some(Writer::new(
+                backend.clone(),
+                true,
+                format!("{label} のコントラスト"),
+            ));
             monitor.backend = Some(backend);
             monitor.brightness = brightness;
             monitor.has_contrast = contrast.is_some();
@@ -141,11 +163,17 @@ impl Monitor {
 
     /// 名前を変えていないときの名前（機種名、取れなければ「ディスプレイ 1 (メイン)」）。
     pub fn default_name(&self) -> &str {
-        if self.info.friendly_name.trim().is_empty() { &self.info.label } else { &self.info.friendly_name }
+        if self.info.friendly_name.trim().is_empty() {
+            &self.info.label
+        } else {
+            &self.info.friendly_name
+        }
     }
 
     pub fn name<'a>(&'a self, settings: &'a AppSettings) -> &'a str {
-        settings.display_name(self.id()).unwrap_or(self.default_name())
+        settings
+            .display_name(self.id())
+            .unwrap_or(self.default_name())
     }
 
     /// 名前の下の小さな説明（機種名で呼んでいるときは番号、番号で呼んでいるときは方式だけ）。
@@ -154,7 +182,12 @@ impl Monitor {
         if self.name(settings) != self.info.label {
             parts.push(self.info.label.as_str());
         }
-        parts.push(self.backend.as_ref().map(|b| b.kind()).unwrap_or("明るさを変えられません"));
+        parts.push(
+            self.backend
+                .as_ref()
+                .map(|b| b.kind())
+                .unwrap_or("明るさを変えられません"),
+        );
         parts.join("・")
     }
 
@@ -166,7 +199,9 @@ impl Monitor {
     /// 明るさを変えてモニターへ書く。値が変わらなければ何もしない。
     pub fn set_brightness(&mut self, percent: i32) -> bool {
         let percent = clamp(percent);
-        let Some(writer) = &self.brightness_writer else { return false };
+        let Some(writer) = &self.brightness_writer else {
+            return false;
+        };
         if percent == self.brightness {
             return false;
         }
@@ -178,7 +213,9 @@ impl Monitor {
 
     pub fn set_contrast(&mut self, percent: i32) -> bool {
         let percent = clamp(percent);
-        let Some(writer) = &self.contrast_writer else { return false };
+        let Some(writer) = &self.contrast_writer else {
+            return false;
+        };
         if !self.has_contrast || percent == self.contrast {
             return false;
         }
@@ -190,7 +227,10 @@ impl Monitor {
 
     /// 書き込み待ちの値を書き終えてから（長くても 1 秒）、モニターとの接続を閉じる。UI スレッドから呼ばない。
     fn close(self) {
-        for writer in [&self.brightness_writer, &self.contrast_writer].into_iter().flatten() {
+        for writer in [&self.brightness_writer, &self.contrast_writer]
+            .into_iter()
+            .flatten()
+        {
             writer.wait_idle(Duration::from_secs(1));
         }
     }
@@ -216,16 +256,24 @@ type Found = Vec<(DisplayInfo, Option<(Backend, i32, Option<i32>)>)>;
 
 impl Service {
     pub fn new() -> Service {
-        Service { scanning: true, ..Default::default() }
+        Service {
+            scanning: true,
+            ..Default::default()
+        }
     }
 
     /// フライアウトに出すモニター（隠したものを除く）の番号。
     pub fn visible(&self, settings: &AppSettings) -> Vec<usize> {
-        (0..self.all.len()).filter(|&i| !settings.is_hidden(self.all[i].id())).collect()
+        (0..self.all.len())
+            .filter(|&i| !settings.is_hidden(self.all[i].id()))
+            .collect()
     }
 
     fn targets(&self, settings: &AppSettings) -> Vec<usize> {
-        self.visible(settings).into_iter().filter(|&i| self.all[i].is_supported()).collect()
+        self.visible(settings)
+            .into_iter()
+            .filter(|&i| self.all[i].is_supported())
+            .collect()
     }
 
     /// 「すべてのモニター」のスライダーを出すか、出すならその値。
@@ -243,8 +291,11 @@ impl Service {
         let generation = self.generation;
         self.scanning = true;
         // 探している間に変えられた値を、探し終わったあとに引き継ぐための目印
-        let edit_versions: HashMap<String, u32> =
-            self.all.iter().map(|m| (m.id().to_ascii_uppercase(), m.edit_version)).collect();
+        let edit_versions: HashMap<String, u32> = self
+            .all
+            .iter()
+            .map(|m| (m.id().to_ascii_uppercase(), m.edit_version))
+            .collect();
 
         spawn(move || {
             let found: Found = display::get_all()
@@ -252,7 +303,10 @@ impl Service {
                 .map(|info| {
                     let probe = Backend::probe(info.handle, info.is_internal);
                     if probe.is_none() {
-                        log::info(&format!("{} ({}) は明るさを変えられません", info.label, info.friendly_name));
+                        log::info(&format!(
+                            "{} ({}) は明るさを変えられません",
+                            info.label, info.friendly_name
+                        ));
                     }
                     (info, probe)
                 })
@@ -265,7 +319,12 @@ impl Service {
         });
     }
 
-    fn finish_scan(&mut self, generation: u32, found: Found, edit_versions_at_start: HashMap<String, u32>) -> bool {
+    fn finish_scan(
+        &mut self,
+        generation: u32,
+        found: Found,
+        edit_versions_at_start: HashMap<String, u32>,
+    ) -> bool {
         if generation != self.generation {
             // もっと新しい検出が始まっている（found はここで閉じる）
             return false;
@@ -275,8 +334,9 @@ impl Service {
             let mut monitor = Monitor::new(info, probe);
             // 探している間に変えられていたら、変えたあとの値を引き継いで書き直す
             let key = monitor.id().to_ascii_uppercase();
-            if let Some(previous) =
-                old.iter().find(|m| m.is_supported() && m.id().eq_ignore_ascii_case(monitor.id()))
+            if let Some(previous) = old
+                .iter()
+                .find(|m| m.is_supported() && m.id().eq_ignore_ascii_case(monitor.id()))
                 && monitor.is_supported()
                 && edit_versions_at_start.get(&key) != Some(&previous.edit_version)
             {
@@ -285,7 +345,10 @@ impl Service {
                     monitor.set_contrast(previous.contrast);
                 }
             }
-            if let Some(previous) = old.iter().find(|m| m.id().eq_ignore_ascii_case(monitor.id())) {
+            if let Some(previous) = old
+                .iter()
+                .find(|m| m.id().eq_ignore_ascii_case(monitor.id()))
+            {
                 monitor.expanded = previous.expanded;
             }
             self.all.push(monitor);
@@ -298,7 +361,15 @@ impl Service {
         let summary: Vec<String> = self
             .all
             .iter()
-            .map(|m| format!("{} {} [{}] {}%", m.info.label, m.info.friendly_name, m.kind(), m.brightness))
+            .map(|m| {
+                format!(
+                    "{} {} [{}] {}%",
+                    m.info.label,
+                    m.info.friendly_name,
+                    m.kind(),
+                    m.brightness
+                )
+            })
             .collect();
         log::info(&format!("モニターを検出: {}", summary.join(", ")));
         true
@@ -306,8 +377,14 @@ impl Service {
 
     /// モニターの今の明るさを読み直す（モニター本体のボタンや Windows の設定で変えられたときのため）。
     pub fn refresh_values(&self) {
-        for monitor in self.all.iter().filter(|m| m.is_supported() && !m.is_writing()) {
-            let Some(backend) = monitor.backend.clone() else { continue };
+        for monitor in self
+            .all
+            .iter()
+            .filter(|m| m.is_supported() && !m.is_writing())
+        {
+            let Some(backend) = monitor.backend.clone() else {
+                continue;
+            };
             let generation = self.generation;
             let edit_version = monitor.edit_version;
             let id = monitor.id().to_string();
@@ -323,7 +400,9 @@ impl Service {
                     if app.service.generation != generation {
                         return;
                     }
-                    let Some(m) = app.service.all.iter_mut().find(|m| m.id() == id) else { return };
+                    let Some(m) = app.service.all.iter_mut().find(|m| m.id() == id) else {
+                        return;
+                    };
                     // 読んでいる間に変えられていたら、読んだ値は古いので使わない
                     if m.edit_version != edit_version || m.is_writing() {
                         return;
@@ -341,7 +420,12 @@ impl Service {
     }
 
     /// ホイール・ホットキー用。設定に合わせて、すべてのモニターかマウスのあるモニターを 1 段変える。
-    pub fn adjust(&mut self, settings: &AppSettings, direction: i32, cursor: (i32, i32)) -> OsdMessage {
+    pub fn adjust(
+        &mut self,
+        settings: &AppSettings,
+        direction: i32,
+        cursor: (i32, i32),
+    ) -> OsdMessage {
         let mut targets = self.targets(settings);
         if settings.general.adjust_target == AdjustTarget::UnderCursor {
             let under: Vec<usize> = targets
@@ -349,7 +433,10 @@ impl Service {
                 .copied()
                 .filter(|&i| {
                     let b = self.all[i].info.bounds;
-                    cursor.0 >= b.left && cursor.0 < b.right && cursor.1 >= b.top && cursor.1 < b.bottom
+                    cursor.0 >= b.left
+                        && cursor.0 < b.right
+                        && cursor.1 >= b.top
+                        && cursor.1 < b.bottom
                 })
                 .collect();
             if !under.is_empty() {
@@ -357,16 +444,29 @@ impl Service {
             }
         }
         if targets.is_empty() {
-            return OsdMessage { glyph: crate::ui::glyph::WARNING, text: "明るさを変えられるモニターがありません".into(), value: None };
+            return OsdMessage {
+                glyph: crate::ui::glyph::WARNING,
+                text: "明るさを変えられるモニターがありません".into(),
+                value: None,
+            };
         }
         let step = settings.general.step_percent;
         for &i in &targets {
             let current = self.all[i].brightness;
             self.all[i].set_brightness(brightness::step(current, step, direction));
         }
-        let text = if targets.len() == 1 { self.all[targets[0]].name(settings).to_string() } else { "明るさ".into() };
-        let value = brightness::average(targets.iter().map(|&i| self.all[i].brightness)).unwrap_or(0);
-        OsdMessage { glyph: crate::ui::glyph::BRIGHTNESS, text, value: Some(value) }
+        let text = if targets.len() == 1 {
+            self.all[targets[0]].name(settings).to_string()
+        } else {
+            "明るさ".into()
+        };
+        let value =
+            brightness::average(targets.iter().map(|&i| self.all[i].brightness)).unwrap_or(0);
+        OsdMessage {
+            glyph: crate::ui::glyph::BRIGHTNESS,
+            text,
+            value: Some(value),
+        }
     }
 
     /// 明るさを変えられるすべてのモニター（隠したものを除く）を同じ明るさにする。
@@ -381,7 +481,10 @@ impl Service {
         let targets = self.targets(settings);
         let plan = preset.plan(targets.iter().map(|&i| self.all[i].id()));
         for (id, percent) in plan {
-            if let Some(&i) = targets.iter().find(|&&i| self.all[i].id().eq_ignore_ascii_case(&id)) {
+            if let Some(&i) = targets
+                .iter()
+                .find(|&&i| self.all[i].id().eq_ignore_ascii_case(&id))
+            {
                 self.all[i].set_brightness(percent);
             }
         }
@@ -389,7 +492,10 @@ impl Service {
 
     /// 今の明るさ（プリセットの保存用）。隠したモニターは含めない。
     pub fn capture(&self, settings: &AppSettings) -> Vec<(String, i32)> {
-        self.targets(settings).into_iter().map(|i| (self.all[i].id().to_string(), self.all[i].brightness)).collect()
+        self.targets(settings)
+            .into_iter()
+            .map(|i| (self.all[i].id().to_string(), self.all[i].brightness))
+            .collect()
     }
 
     pub fn has_supported(&self, settings: &AppSettings) -> bool {
@@ -415,6 +521,8 @@ impl Service {
 
     /// 終了時。書き込み待ちを書き終えてから閉じる。
     pub fn shutdown(&mut self) {
-        std::mem::take(&mut self.all).into_iter().for_each(Monitor::close);
+        std::mem::take(&mut self.all)
+            .into_iter()
+            .for_each(Monitor::close);
     }
 }
