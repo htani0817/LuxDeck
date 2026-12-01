@@ -13,7 +13,7 @@ public sealed partial class MonitorsPage : SettingsPageBase
 
     protected override void Build()
     {
-        AddNote("名前を空にすると、モニターが名乗る機種名に戻ります。隠したモニターはフライアウトに出ず、ホイールやホットキーでも変わりません。");
+        AddNote("名前を空にすると、モニターが名乗る機種名に戻ります。隠したモニターはフライアウトに出ず、ホイール・ホットキー・プリセットでも変わりません。");
 
         if (Brightness.IsScanning && Brightness.AllConnected.Count == 0)
         {

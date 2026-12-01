@@ -82,6 +82,12 @@ public sealed partial class MonitorViewModel : ObservableObject, IDisposable
 
     internal IBrightnessBackend? Backend => _backend;
 
+    /// <summary>
+    /// ユーザー（またはホットキー・プリセット）が値を変えるたびに増える番号。モニターから読み直した値を反映するとき、
+    /// 読み始めてから変えられていたら古い値なので捨てる。
+    /// </summary>
+    internal int EditVersion { get; private set; }
+
     internal void ApplyName(string? customName)
     {
         Name = string.IsNullOrWhiteSpace(customName) ? DefaultName : customName.Trim();
@@ -121,7 +127,14 @@ public sealed partial class MonitorViewModel : ObservableObject, IDisposable
         Brightness = Math.Clamp(percent, 0, 100);
     }
 
-    public void Dispose() => _backend?.Dispose();
+    /// <summary>書き込み待ちの値を書き終えてから（長くても 1 秒）、モニターとの接続を閉じる。時間がかかるので UI スレッドから呼ばない。</summary>
+    public void Dispose()
+    {
+        var timeout = TimeSpan.FromSeconds(1);
+        _brightnessWriter?.WaitIdle(timeout);
+        _contrastWriter?.WaitIdle(timeout);
+        _backend?.Dispose();
+    }
 
     partial void OnBrightnessChanged(double value)
     {
@@ -131,15 +144,28 @@ public sealed partial class MonitorViewModel : ObservableObject, IDisposable
             return;
         }
 
+        EditVersion++;
         _brightnessWriter.Post((int)Math.Round(value));
         BrightnessEdited?.Invoke(this, EventArgs.Empty);
     }
 
     partial void OnContrastChanged(double value)
     {
-        if (!_syncing)
+        if (_syncing || _contrastWriter is null)
         {
-            _contrastWriter?.Post((int)Math.Round(value));
+            return;
+        }
+
+        EditVersion++;
+        _contrastWriter.Post((int)Math.Round(value));
+    }
+
+    /// <summary>コードからコントラストを変える（探し直しの前後で値を引き継ぐとき）。</summary>
+    internal void SetContrast(int percent)
+    {
+        if (HasContrast)
+        {
+            Contrast = Math.Clamp(percent, 0, 100);
         }
     }
 

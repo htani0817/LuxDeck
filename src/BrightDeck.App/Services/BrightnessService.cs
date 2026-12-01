@@ -59,6 +59,13 @@ internal sealed class BrightnessService : IDisposable
         IsScanning = true;
         MonitorsChanged?.Invoke(this, EventArgs.Empty);
 
+        // 探している間に変えられた値を、探し終わったあとに引き継ぐための目印
+        var editVersions = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var monitor in _all)
+        {
+            editVersions.TryAdd(monitor.Id, monitor.EditVersion);
+        }
+
         _ = Task.Run(() =>
         {
             var found = new List<(DisplayInfo Info, IBrightnessBackend? Backend, int Brightness, int? Contrast)>();
@@ -87,7 +94,7 @@ internal sealed class BrightnessService : IDisposable
                     return;
                 }
 
-                ReplaceMonitors(found);
+                ReplaceMonitors(found, editVersions);
             });
         });
     }
@@ -103,6 +110,7 @@ internal sealed class BrightnessService : IDisposable
             }
 
             var generation = _scanGeneration;
+            var editVersion = monitor.EditVersion;
             _ = Task.Run(() =>
             {
                 int? brightness;
@@ -120,7 +128,8 @@ internal sealed class BrightnessService : IDisposable
 
                 _dispatcher.TryEnqueue(() =>
                 {
-                    if (generation == _scanGeneration && !monitor.IsWriting)
+                    // 読んでいる間に変えられていたら、読んだ値は古いので使わない
+                    if (generation == _scanGeneration && editVersion == monitor.EditVersion && !monitor.IsWriting)
                     {
                         monitor.SyncFromSystem(brightness, contrast);
                         UpdateAllSlider();
@@ -205,11 +214,13 @@ internal sealed class BrightnessService : IDisposable
         }
     }
 
+    /// <summary>プリセットを当てる。隠したモニターは変えない（ホイール・ホットキーと同じ）。</summary>
     public void ApplyPreset(BrightnessPreset preset, bool showOsd)
     {
-        foreach (var (id, percent) in preset.Plan(_all.Where(m => m.IsSupported).Select(m => m.Id)))
+        var targets = Monitors.Where(m => m.IsSupported).ToList();
+        foreach (var (id, percent) in preset.Plan(targets.Select(m => m.Id)))
         {
-            _all.First(m => string.Equals(m.Id, id, StringComparison.OrdinalIgnoreCase)).SetBrightness(percent);
+            targets.First(m => string.Equals(m.Id, id, StringComparison.OrdinalIgnoreCase)).SetBrightness(percent);
         }
 
         if (showOsd)
@@ -218,9 +229,9 @@ internal sealed class BrightnessService : IDisposable
         }
     }
 
-    /// <summary>今の明るさ（プリセットの保存用）。隠したモニターも含める。</summary>
+    /// <summary>今の明るさ（プリセットの保存用）。隠したモニターは含めない。</summary>
     public IEnumerable<(string MonitorId, int Percent)> Capture() =>
-        _all.Where(m => m.IsSupported).Select(m => (m.Id, m.Percent));
+        Monitors.Where(m => m.IsSupported).Select(m => (m.Id, m.Percent));
 
     public void Dispose()
     {
@@ -257,7 +268,9 @@ internal sealed class BrightnessService : IDisposable
         return (info, null, 0, null);
     }
 
-    private void ReplaceMonitors(List<(DisplayInfo Info, IBrightnessBackend? Backend, int Brightness, int? Contrast)> found)
+    private void ReplaceMonitors(
+        List<(DisplayInfo Info, IBrightnessBackend? Backend, int Brightness, int? Contrast)> found,
+        Dictionary<string, int> editVersionsAtStart)
     {
         var old = _all.ToList();
         _all.Clear();
@@ -269,14 +282,27 @@ internal sealed class BrightnessService : IDisposable
                 UpdateAllSlider();
                 BrightnessChanged?.Invoke(this, EventArgs.Empty);
             };
+
+            // 探している間に変えられていたら、探し始めたときに読んだ値ではなく、変えたあとの値を引き継いで書き直す
+            var previous = old.FirstOrDefault(m => m.IsSupported && string.Equals(m.Id, info.Id, StringComparison.OrdinalIgnoreCase));
+            if (previous is not null && monitor.IsSupported
+                && (!editVersionsAtStart.TryGetValue(previous.Id, out var version) || version != previous.EditVersion))
+            {
+                monitor.SetBrightness(previous.Percent);
+                if (previous.HasContrast)
+                {
+                    monitor.SetContrast((int)Math.Round(previous.Contrast));
+                }
+            }
+
             _all.Add(monitor);
         }
 
-        // 表示を差し替えてから古い接続を閉じる（書き込み中なら書き終わってから閉じる）
+        // 表示を差し替えてから古い接続を閉じる。書き込み待ちを書き終えるまで待つので、裏のスレッドで行う
         Monitors.Clear();
         foreach (var monitor in old)
         {
-            monitor.Dispose();
+            _ = Task.Run(monitor.Dispose);
         }
 
         IsScanning = false;

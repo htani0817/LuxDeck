@@ -248,6 +248,16 @@ internal sealed class CoalescingWriter(Action<int> write, string label)
         }
     }
 
+    /// <summary>書き込み待ちが無くなるまで待つ（終了やモニターの探し直しで接続を閉じる前に使う）。</summary>
+    public void WaitIdle(TimeSpan timeout)
+    {
+        var deadline = Environment.TickCount64 + (long)timeout.TotalMilliseconds;
+        while (IsBusy && Environment.TickCount64 < deadline)
+        {
+            Thread.Sleep(10);
+        }
+    }
+
     public void Post(int value)
     {
         lock (_lock)

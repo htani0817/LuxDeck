@@ -14,7 +14,7 @@ public sealed partial class PresetsPage : SettingsPageBase
 
     protected override void Build()
     {
-        AddNote("モニターごとの明るさに名前を付けて保存し、フライアウトの「プリセット」・右クリックメニュー・ホットキーから呼び出せます。保存したときにつながっていなかったモニターは変えません。");
+        AddNote("モニターごとの明るさに名前を付けて保存し、フライアウトの「プリセット」・右クリックメニュー・ホットキーから呼び出せます。保存したときにつながっていなかったモニターと、隠したモニターは変えません。");
 
         foreach (var preset in Current.Presets.ToList())
         {

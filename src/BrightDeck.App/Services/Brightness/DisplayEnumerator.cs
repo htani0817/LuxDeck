@@ -23,6 +23,8 @@ internal sealed record DisplayInfo(
 /// <summary>モニターの一覧を作る。名前と内蔵画面かどうかは DisplayConfig から取る。</summary>
 internal static partial class DisplayEnumerator
 {
+    private const int ErrorInsufficientBuffer = 122;
+
     public static List<DisplayInfo> GetAll()
     {
         var targets = GetTargetNames();
@@ -64,16 +66,32 @@ internal static partial class DisplayEnumerator
         var result = new Dictionary<string, (string?, string?, bool)>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            if (DisplayNativeMethods.GetDisplayConfigBufferSizes(DisplayNativeMethods.QdcOnlyActivePaths, out var pathCount, out var modeCount) != 0)
+            // 表示の切り替え直後は、大きさを聞いてから中身を取るまでの間に構成が変わって失敗することがあるので、数回やり直す
+            // （失敗したままだと ID が \\.\DISPLAY1 などになり、付けた名前や隠す設定が外れる）
+            DisplayConfigPathInfo[] paths = [];
+            uint pathCount = 0;
+            for (var attempt = 0; ; attempt++)
             {
-                return result;
-            }
+                if (DisplayNativeMethods.GetDisplayConfigBufferSizes(DisplayNativeMethods.QdcOnlyActivePaths, out pathCount, out var modeCount) != 0)
+                {
+                    return result;
+                }
 
-            var paths = new DisplayConfigPathInfo[pathCount];
-            var modes = new DisplayConfigModeInfo[modeCount];
-            if (DisplayNativeMethods.QueryDisplayConfig(DisplayNativeMethods.QdcOnlyActivePaths, ref pathCount, paths, ref modeCount, modes, IntPtr.Zero) != 0)
-            {
-                return result;
+                paths = new DisplayConfigPathInfo[pathCount];
+                var modes = new DisplayConfigModeInfo[modeCount];
+                var status = DisplayNativeMethods.QueryDisplayConfig(DisplayNativeMethods.QdcOnlyActivePaths, ref pathCount, paths, ref modeCount, modes, IntPtr.Zero);
+                if (status == 0)
+                {
+                    break;
+                }
+
+                if (status != ErrorInsufficientBuffer || attempt >= 4)
+                {
+                    Log.Error($"モニターの構成の取得に失敗 (エラー {status})");
+                    return result;
+                }
+
+                Thread.Sleep(100);
             }
 
             foreach (var path in paths.AsSpan(0, (int)pathCount))

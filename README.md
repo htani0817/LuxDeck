@@ -12,13 +12,19 @@ related:
 
 # BrightDeck
 
-Windows 11 向けのモニター明るさ調整アプリです。通知領域（タスクバー右下）に常駐し、アイコンをクリックすると SoundDeck と同じ見た目のパネルが開きます。つながっているモニターごとに明るさを変えられるほか、全モニターをまとめて動かすスライダー、コントラスト、プリセット、ホットキー、トレイアイコン上のホイール操作に対応しています。
+Windows 11 向けのモニター明るさ調整アプリです。通知領域（タスクバー右下）に常駐し、アイコンをクリックすると Windows 11 のクイック設定に近い見た目のパネルが開きます。つながっているモニターごとに明るさを変えられるほか、全モニターをまとめて動かすスライダー、コントラスト、プリセット、ホットキー、トレイアイコン上のホイール操作に対応しています。
 
 外付けモニターは DDC/CI（PC からモニター本体の設定を変える仕組み）で、ノート PC の画面は Windows の機能（WMI）で明るさを変えます。画面に黒い膜をかぶせる方式ではないため、モニターのバックライトそのものが変わります。
 
-## 起動
+[English summary](#english)
 
-インストーラーはありません。配布用の `BrightDeck-v<バージョン>.exe` を好きな場所に置いて起動します。.NET や Windows App SDK を別に入れる必要はありません（exe に同梱しています）。初めて起動したときは、同梱している部品を `%TEMP%\.net\BrightDeck-v<バージョン>` に展開するため、少し時間がかかります。
+## ダウンロードと起動
+
+1. [Releases](https://github.com/htani0817/BrightDeck/releases) から `BrightDeck-v<バージョン>.exe` をダウンロードします（ARM64 の PC は `BrightDeck-v<バージョン>-arm64.exe`）
+2. 好きな場所に置きます（例: `C:\Users\<ユーザー名>\AppData\Local\Programs\BrightDeck`）
+3. その exe を起動します
+
+インストーラーはありません。.NET や Windows App SDK を別に入れる必要もありません（exe に同梱しています）。初めて起動したときは、同梱している部品を `%TEMP%\.net\BrightDeck-v<バージョン>` に展開するため、少し時間がかかります。
 
 > [!WARNING]
 > 実行ファイルにはコード署名をしていないため、初回起動時に「Windows によって PC が保護されました」と表示されることがあります。「詳細情報」→「実行」を押すと起動できます。
@@ -51,7 +57,7 @@ Windows 11 向けのモニター明るさ調整アプリです。通知領域（
 | --- | --- |
 | モニターごとの明るさ | DDC/CI に対応した外付けモニターと、ノート PC の内蔵画面 |
 | コントラスト | DDC/CI でコントラストを公開しているモニターだけ |
-| プリセット | モニターごとの明るさに名前を付けて保存する。保存したときにつながっていなかったモニターは変えない |
+| プリセット | モニターごとの明るさに名前を付けて保存する。保存したときにつながっていなかったモニターと、隠したモニターは変えない |
 | ホットキー | パネルの開閉、明るさを上げる・下げる、プリセットの適用、設定を開く。既定は `Ctrl+Alt+B`（パネル）、`Ctrl+Alt+PageUp` / `Ctrl+Alt+PageDown`（明るさ） |
 | OSD | ホットキーで変えたとき、画面下に今の明るさを表示する（設定でオフにできる） |
 | 変える対象 | ホイールとホットキーで変えるのを「すべてのモニター」か「マウスのあるモニター」から選べる |
@@ -88,6 +94,10 @@ BrightDeck はインターネットに接続しません。設定とログはこ
 - DDC/CI はモニターとの通信が遅いため、スライダーを速く動かしたときは途中の値を飛ばして最後の値だけを書き込みます
 - ノート PC の内蔵画面（WMI）は、作者の環境に内蔵画面が無いため実機で確認していません
 - HDR をオンにしているときの SDR コンテンツの明るさ（Windows の「HDR/SDR の明るさのバランス」）は変えません
+
+## 不具合の報告
+
+[Issues](https://github.com/htani0817/BrightDeck/issues) にお願いします。Windows のバージョン（`winver` で表示されるもの）、モニターの機種とつなぎ方（HDMI・DisplayPort・USB-C・ドック経由など）、`%LOCALAPPDATA%\BrightDeck\logs\brightdeck.log` の該当部分があると調べやすくなります。
 
 ## 開発者向け
 
@@ -141,8 +151,6 @@ bright-deck/
 └─ scripts/              発行スクリプトとアイコン作成
 ```
 
-見た目と土台（トレイ、ウィンドウの出し方、設定画面の部品、OSD、ホットキー）は SoundDeck と同じ作りです。
-
 明るさまわりの主なファイル:
 
 | ファイル | 役割 |
@@ -154,3 +162,9 @@ bright-deck/
 ## ライセンス
 
 [MIT License](LICENSE) です。配布物に同梱している Windows App SDK などのライセンスは [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) にあります。
+
+## English
+
+BrightDeck is a monitor brightness control for Windows 11 that lives in the notification area. It changes the real backlight of external monitors over DDC/CI and of laptop panels through WMI (no dimming overlay). It offers per-monitor brightness, an "all monitors" slider, contrast (when the monitor exposes it), saved presets, hotkeys with an on-screen indicator, mouse-wheel control over the tray icon, custom monitor names and hiding monitors. The UI is Japanese only for now.
+
+Download `BrightDeck-v<version>.exe` (or `-arm64.exe` for ARM64) from [Releases](https://github.com/htani0817/BrightDeck/releases), put it anywhere and run it. No installer or runtime is needed; on first launch it unpacks its bundled components to `%TEMP%\.net`. The executable is not code-signed, so SmartScreen may warn you on first launch ("More info" → "Run anyway"). External monitors need DDC/CI enabled in their on-screen menu; docks, adapters and KVM switches may block it. Licensed under the [MIT License](LICENSE).
