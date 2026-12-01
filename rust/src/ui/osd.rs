@@ -2,9 +2,9 @@
 
 use windows::Win32::Foundation::{LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, HWND_TOPMOST, KillTimer, SW_HIDE, SWP_NOACTIVATE, SWP_SHOWWINDOW, SetTimer, SetWindowPos,
-    ShowWindow, WM_ERASEBKGND, WM_PAINT, WM_TIMER, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
-    WS_EX_TRANSPARENT, WS_POPUP,
+    CreateWindowExW, HWND_TOPMOST, KillTimer, SW_HIDE, SWP_NOACTIVATE, SWP_SHOWWINDOW, SetTimer,
+    SetWindowPos, ShowWindow, WM_ERASEBKGND, WM_PAINT, WM_TIMER, WS_EX_NOACTIVATE,
+    WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
 };
 
 use super::gfx::{self, Align, BODY, BODY_STRONG, Canvas, Rect};
@@ -42,7 +42,10 @@ impl Osd {
             )
             .unwrap_or_default()
         };
-        Osd { s: Surface::new(hwnd), message: None }
+        Osd {
+            s: Surface::new(hwnd),
+            message: None,
+        }
     }
 
     /// at の点があるモニターの下の方に出し、少し経ったら消す。
@@ -55,7 +58,15 @@ impl Osd {
         self.message = Some(message);
         // SAFETY: 自分のウィンドウ
         unsafe {
-            let _ = SetWindowPos(self.s.hwnd, Some(HWND_TOPMOST), x, y, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            let _ = SetWindowPos(
+                self.s.hwnd,
+                Some(HWND_TOPMOST),
+                x,
+                y,
+                w,
+                h,
+                SWP_NOACTIVATE | SWP_SHOWWINDOW,
+            );
             SetTimer(Some(self.s.hwnd), TIMER_HIDE, 1600, None);
         }
         self.s.invalidate();
@@ -87,18 +98,38 @@ pub fn handle(app: &mut App, msg: u32, wparam: WPARAM, _lparam: LPARAM) -> Optio
                 let right = w - 20.0;
                 match m.value {
                     Some(value) => {
-                        let vw = gfx::measure(&value.to_string(), BODY_STRONG).ceil().max(26.0);
+                        let vw = gfx::measure(&value.to_string(), BODY_STRONG)
+                            .ceil()
+                            .max(26.0);
                         let tw = (right - vw - 14.0 - x).max(10.0);
-                        c.text(Rect::new(x, h / 2.0 - 19.0, tw, 20.0), &m.text, BODY, theme.text, Align::Left);
+                        c.text(
+                            Rect::new(x, h / 2.0 - 19.0, tw, 20.0),
+                            &m.text,
+                            BODY,
+                            theme.text,
+                            Align::Left,
+                        );
                         let bar = Rect::new(x, h / 2.0 + 6.0, tw, 4.0);
                         c.fill_round(bar, 2.0, theme.strong);
                         let fill = tw * value.clamp(0, 100) as f32 / 100.0;
                         if fill > 0.0 {
                             c.fill_round(Rect::new(bar.x, bar.y, fill, 4.0), 2.0, theme.accent);
                         }
-                        c.text(Rect::new(right - vw, 0.0, vw, h), &value.to_string(), BODY_STRONG, theme.text, Align::Right);
+                        c.text(
+                            Rect::new(right - vw, 0.0, vw, h),
+                            &value.to_string(),
+                            BODY_STRONG,
+                            theme.text,
+                            Align::Right,
+                        );
                     }
-                    None => c.text(Rect::new(x, 0.0, right - x, h), &m.text, BODY, theme.text, Align::Left),
+                    None => c.text(
+                        Rect::new(x, 0.0, right - x, h),
+                        &m.text,
+                        BODY,
+                        theme.text,
+                        Align::Left,
+                    ),
                 }
             });
             Some(LRESULT(0))

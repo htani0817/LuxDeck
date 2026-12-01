@@ -7,22 +7,25 @@ use std::collections::HashMap;
 
 use windows::Win32::Foundation::{HWND, RECT};
 use windows::Win32::Graphics::Direct2D::Common::{
-    D2D_RECT_F, D2D_SIZE_F, D2D1_ALPHA_MODE_IGNORE, D2D1_COLOR_F, D2D1_FIGURE_BEGIN_HOLLOW, D2D1_FIGURE_END_OPEN,
-    D2D1_PIXEL_FORMAT,
+    D2D_RECT_F, D2D_SIZE_F, D2D1_ALPHA_MODE_IGNORE, D2D1_COLOR_F, D2D1_FIGURE_BEGIN_HOLLOW,
+    D2D1_FIGURE_END_OPEN, D2D1_PIXEL_FORMAT,
 };
 use windows::Win32::Graphics::Direct2D::{
-    D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1_ARC_SEGMENT, D2D1_ARC_SIZE_LARGE, D2D1_ARC_SIZE_SMALL, D2D1_CAP_STYLE_ROUND,
-    D2D1_DRAW_TEXT_OPTIONS_NONE, D2D1_ELLIPSE, D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_FEATURE_LEVEL_DEFAULT,
-    D2D1_RENDER_TARGET_PROPERTIES, D2D1_RENDER_TARGET_TYPE_SOFTWARE, D2D1_RENDER_TARGET_USAGE_NONE, D2D1_ROUNDED_RECT,
-    D2D1_STROKE_STYLE_PROPERTIES, D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE, D2D1CreateFactory,
-    ID2D1DCRenderTarget, ID2D1Factory, ID2D1SolidColorBrush, ID2D1StrokeStyle,
+    D2D1_ANTIALIAS_MODE_PER_PRIMITIVE, D2D1_ARC_SEGMENT, D2D1_ARC_SIZE_LARGE, D2D1_ARC_SIZE_SMALL,
+    D2D1_CAP_STYLE_ROUND, D2D1_DRAW_TEXT_OPTIONS_NONE, D2D1_ELLIPSE,
+    D2D1_FACTORY_TYPE_SINGLE_THREADED, D2D1_FEATURE_LEVEL_DEFAULT, D2D1_RENDER_TARGET_PROPERTIES,
+    D2D1_RENDER_TARGET_TYPE_SOFTWARE, D2D1_RENDER_TARGET_USAGE_NONE, D2D1_ROUNDED_RECT,
+    D2D1_STROKE_STYLE_PROPERTIES, D2D1_SWEEP_DIRECTION_CLOCKWISE,
+    D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE, D2D1CreateFactory, ID2D1DCRenderTarget, ID2D1Factory,
+    ID2D1SolidColorBrush, ID2D1StrokeStyle,
 };
 use windows::Win32::Graphics::DirectWrite::{
-    DWRITE_FACTORY_TYPE_SHARED, DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_WEIGHT,
-    DWRITE_PARAGRAPH_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_NEAR, DWRITE_TEXT_ALIGNMENT_CENTER,
-    DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_TEXT_METRICS, DWRITE_TRIMMING,
-    DWRITE_TRIMMING_GRANULARITY_CHARACTER, DWRITE_WORD_WRAPPING_NO_WRAP, DWRITE_WORD_WRAPPING_WRAP, DWriteCreateFactory,
-    IDWriteFactory, IDWriteInlineObject, IDWriteTextFormat, IDWriteTextLayout,
+    DWRITE_FACTORY_TYPE_SHARED, DWRITE_FONT_STRETCH_NORMAL, DWRITE_FONT_STYLE_NORMAL,
+    DWRITE_FONT_WEIGHT, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_NEAR,
+    DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_TEXT_ALIGNMENT_TRAILING,
+    DWRITE_TEXT_METRICS, DWRITE_TRIMMING, DWRITE_TRIMMING_GRANULARITY_CHARACTER,
+    DWRITE_WORD_WRAPPING_NO_WRAP, DWRITE_WORD_WRAPPING_WRAP, DWriteCreateFactory, IDWriteFactory,
+    IDWriteInlineObject, IDWriteTextFormat, IDWriteTextLayout,
 };
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows::Win32::Graphics::Gdi::HDC;
@@ -57,7 +60,12 @@ impl Rect {
     }
 
     pub fn inset(&self, left: f32, top: f32, right: f32, bottom: f32) -> Rect {
-        Rect::new(self.x + left, self.y + top, (self.w - left - right).max(0.0), (self.h - top - bottom).max(0.0))
+        Rect::new(
+            self.x + left,
+            self.y + top,
+            (self.w - left - right).max(0.0),
+            (self.h - top - bottom).max(0.0),
+        )
     }
 
     pub fn offset(&self, dx: f32, dy: f32) -> Rect {
@@ -74,11 +82,16 @@ impl Rect {
     }
 
     pub fn d2d(&self) -> D2D_RECT_F {
-        D2D_RECT_F { left: self.x, top: self.y, right: self.right(), bottom: self.bottom() }
+        D2D_RECT_F {
+            left: self.x,
+            top: self.y,
+            right: self.right(),
+            bottom: self.bottom(),
+        }
     }
 
     /// 拡大率を掛けて、物理ピクセルの RECT にする。
-    pub fn to_px(&self, scale: f32) -> RECT {
+    pub fn to_px(self, scale: f32) -> RECT {
         RECT {
             left: (self.x * scale).round() as i32,
             top: (self.y * scale).round() as i32,
@@ -101,13 +114,33 @@ pub struct TextStyle {
     pub font: Font,
 }
 
-pub const CAPTION: TextStyle = TextStyle { size: 12.0, weight: 400, font: Font::Text };
-pub const BODY: TextStyle = TextStyle { size: 14.0, weight: 400, font: Font::Text };
-pub const BODY_STRONG: TextStyle = TextStyle { size: 14.0, weight: 600, font: Font::Text };
-pub const TITLE: TextStyle = TextStyle { size: 28.0, weight: 600, font: Font::Text };
+pub const CAPTION: TextStyle = TextStyle {
+    size: 12.0,
+    weight: 400,
+    font: Font::Text,
+};
+pub const BODY: TextStyle = TextStyle {
+    size: 14.0,
+    weight: 400,
+    font: Font::Text,
+};
+pub const BODY_STRONG: TextStyle = TextStyle {
+    size: 14.0,
+    weight: 600,
+    font: Font::Text,
+};
+pub const TITLE: TextStyle = TextStyle {
+    size: 28.0,
+    weight: 600,
+    font: Font::Text,
+};
 
 pub const fn icon(size: f32) -> TextStyle {
-    TextStyle { size, weight: 400, font: Font::Icon }
+    TextStyle {
+        size,
+        weight: 400,
+        font: Font::Icon,
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -117,11 +150,14 @@ pub enum Align {
     Right,
 }
 
+/// 文字の書式の使い回し（フォント・大きさ・太さ → 書式と、はみ出したときの「…」）
+type FormatCache = RefCell<HashMap<(Font, u32, u16), (IDWriteTextFormat, IDWriteInlineObject)>>;
+
 struct Factories {
     d2d: ID2D1Factory,
     dwrite: IDWriteFactory,
     round: ID2D1StrokeStyle,
-    formats: RefCell<HashMap<(Font, u32, u16), (IDWriteTextFormat, IDWriteInlineObject)>>,
+    formats: FormatCache,
 }
 
 thread_local! {
@@ -141,7 +177,10 @@ thread_local! {
     };
 }
 
-fn with_format<R>(style: TextStyle, f: impl FnOnce(&IDWriteFactory, &IDWriteTextFormat, &IDWriteInlineObject) -> R) -> R {
+fn with_format<R>(
+    style: TextStyle,
+    f: impl FnOnce(&IDWriteFactory, &IDWriteTextFormat, &IDWriteInlineObject) -> R,
+) -> R {
     FACTORIES.with(|fx| {
         let key = (style.font, (style.size * 10.0) as u32, style.weight);
         let mut formats = fx.formats.borrow_mut();
@@ -166,7 +205,10 @@ fn with_format<R>(style: TextStyle, f: impl FnOnce(&IDWriteFactory, &IDWriteText
                         w!("ja-JP"),
                     )
                     .expect("CreateTextFormat");
-                let ellipsis = fx.dwrite.CreateEllipsisTrimmingSign(&format).expect("CreateEllipsisTrimmingSign");
+                let ellipsis = fx
+                    .dwrite
+                    .CreateEllipsisTrimmingSign(&format)
+                    .expect("CreateEllipsisTrimmingSign");
                 (format, ellipsis)
             }
         });
@@ -175,12 +217,21 @@ fn with_format<R>(style: TextStyle, f: impl FnOnce(&IDWriteFactory, &IDWriteText
 }
 
 /// 文字の並びを作る。wrap が false なら 1 行にして、はみ出す分を「…」にする。
-fn layout(text: &str, style: TextStyle, width: f32, height: f32, align: Align, wrap: bool) -> Option<IDWriteTextLayout> {
+fn layout(
+    text: &str,
+    style: TextStyle,
+    width: f32,
+    height: f32,
+    align: Align,
+    wrap: bool,
+) -> Option<IDWriteTextLayout> {
     let wide: Vec<u16> = text.encode_utf16().collect();
     with_format(style, |dwrite, format, ellipsis| {
         // SAFETY: 引数はこの関数の中で生きている
         unsafe {
-            let layout = dwrite.CreateTextLayout(&wide, format, width.max(0.0), height.max(0.0)).ok()?;
+            let layout = dwrite
+                .CreateTextLayout(&wide, format, width.max(0.0), height.max(0.0))
+                .ok()?;
             let _ = layout.SetTextAlignment(match align {
                 Align::Left => DWRITE_TEXT_ALIGNMENT_LEADING,
                 Align::Center => DWRITE_TEXT_ALIGNMENT_CENTER,
@@ -192,7 +243,10 @@ fn layout(text: &str, style: TextStyle, width: f32, height: f32, align: Align, w
             } else {
                 let _ = layout.SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
                 let _ = layout.SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
-                let trimming = DWRITE_TRIMMING { granularity: DWRITE_TRIMMING_GRANULARITY_CHARACTER, ..Default::default() };
+                let trimming = DWRITE_TRIMMING {
+                    granularity: DWRITE_TRIMMING_GRANULARITY_CHARACTER,
+                    ..Default::default()
+                };
                 let _ = layout.SetTrimming(&trimming, ellipsis);
             }
             Some(layout)
@@ -209,12 +263,16 @@ fn metrics(layout: &IDWriteTextLayout) -> DWRITE_TEXT_METRICS {
 
 /// 1 行で書いたときの幅。
 pub fn measure(text: &str, style: TextStyle) -> f32 {
-    layout(text, style, 10000.0, 100.0, Align::Left, false).map(|l| metrics(&l).widthIncludingTrailingWhitespace).unwrap_or(0.0)
+    layout(text, style, 10000.0, 100.0, Align::Left, false)
+        .map(|l| metrics(&l).widthIncludingTrailingWhitespace)
+        .unwrap_or(0.0)
 }
 
 /// 幅を決めて折り返したときの高さ。
 pub fn wrapped_height(text: &str, style: TextStyle, width: f32) -> f32 {
-    layout(text, style, width, 10000.0, Align::Left, true).map(|l| metrics(&l).height.ceil()).unwrap_or(0.0)
+    layout(text, style, width, 10000.0, Align::Left, true)
+        .map(|l| metrics(&l).height.ceil())
+        .unwrap_or(0.0)
 }
 
 /// 描画先。ウィンドウを出している間だけ作り、隠したら捨てる（常駐中のメモリを減らすため）。
@@ -232,7 +290,10 @@ impl Canvas {
     pub fn new() -> Option<Canvas> {
         let props = D2D1_RENDER_TARGET_PROPERTIES {
             r#type: D2D1_RENDER_TARGET_TYPE_SOFTWARE,
-            pixelFormat: D2D1_PIXEL_FORMAT { format: DXGI_FORMAT_B8G8R8A8_UNORM, alphaMode: D2D1_ALPHA_MODE_IGNORE },
+            pixelFormat: D2D1_PIXEL_FORMAT {
+                format: DXGI_FORMAT_B8G8R8A8_UNORM,
+                alphaMode: D2D1_ALPHA_MODE_IGNORE,
+            },
             dpiX: 0.0,
             dpiY: 0.0,
             usage: D2D1_RENDER_TARGET_USAGE_NONE,
@@ -243,15 +304,28 @@ impl Canvas {
             unsafe {
                 let rt = fx.d2d.CreateDCRenderTarget(&props).ok()?;
                 rt.SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
-                let brush = rt.CreateSolidColorBrush(&D2D1_COLOR_F::default(), None).ok()?;
-                Some(Canvas { rt, brush, alpha: 1.0, dx: 0.0, dy: 0.0 })
+                let brush = rt
+                    .CreateSolidColorBrush(&D2D1_COLOR_F::default(), None)
+                    .ok()?;
+                Some(Canvas {
+                    rt,
+                    brush,
+                    alpha: 1.0,
+                    dx: 0.0,
+                    dy: 0.0,
+                })
             }
         })
     }
 
     /// BeginPaint の HDC に結び付けて描き始める。
     pub fn begin(&mut self, hdc: HDC, size_px: (i32, i32), dpi: u32) -> bool {
-        let rect = RECT { left: 0, top: 0, right: size_px.0, bottom: size_px.1 };
+        let rect = RECT {
+            left: 0,
+            top: 0,
+            right: size_px.0,
+            bottom: size_px.1,
+        };
         // SAFETY: HDC は WM_PAINT の間有効
         unsafe {
             if self.rt.BindDC(hdc, &rect).is_err() {
@@ -279,7 +353,10 @@ impl Canvas {
     }
 
     fn brush(&self, color: Color) -> &ID2D1SolidColorBrush {
-        let c = D2D1_COLOR_F { a: color.a * self.alpha, ..color };
+        let c = D2D1_COLOR_F {
+            a: color.a * self.alpha,
+            ..color
+        };
         // SAFETY: 色は手元の変数
         unsafe { self.brush.SetColor(&c) };
         &self.brush
@@ -296,7 +373,11 @@ impl Canvas {
     }
 
     pub fn fill_round(&self, r: Rect, radius: f32, color: Color) {
-        let rr = D2D1_ROUNDED_RECT { rect: r.d2d(), radiusX: radius, radiusY: radius };
+        let rr = D2D1_ROUNDED_RECT {
+            rect: r.d2d(),
+            radiusX: radius,
+            radiusY: radius,
+        };
         // SAFETY: 描画中
         unsafe { self.rt.FillRoundedRectangle(&rr, self.brush(color)) };
     }
@@ -304,25 +385,48 @@ impl Canvas {
     /// 枠線。線の太さの半分だけ内側に描く（外にはみ出さないように）。
     pub fn stroke_round(&self, r: Rect, radius: f32, color: Color, width: f32) {
         let h = width / 2.0;
-        let rr = D2D1_ROUNDED_RECT { rect: r.inset(h, h, h, h).d2d(), radiusX: radius - h, radiusY: radius - h };
+        let rr = D2D1_ROUNDED_RECT {
+            rect: r.inset(h, h, h, h).d2d(),
+            radiusX: radius - h,
+            radiusY: radius - h,
+        };
         // SAFETY: 描画中
-        unsafe { self.rt.DrawRoundedRectangle(&rr, self.brush(color), width, None) };
+        unsafe {
+            self.rt
+                .DrawRoundedRectangle(&rr, self.brush(color), width, None)
+        };
     }
 
     pub fn circle(&self, center: (f32, f32), radius: f32, color: Color) {
-        let e = D2D1_ELLIPSE { point: Vector2::new(center.0, center.1), radiusX: radius, radiusY: radius };
+        let e = D2D1_ELLIPSE {
+            point: Vector2::new(center.0, center.1),
+            radiusX: radius,
+            radiusY: radius,
+        };
         // SAFETY: 描画中
         unsafe { self.rt.FillEllipse(&e, self.brush(color)) };
     }
 
     pub fn circle_stroke(&self, center: (f32, f32), radius: f32, color: Color, width: f32) {
-        let e = D2D1_ELLIPSE { point: Vector2::new(center.0, center.1), radiusX: radius, radiusY: radius };
+        let e = D2D1_ELLIPSE {
+            point: Vector2::new(center.0, center.1),
+            radiusX: radius,
+            radiusY: radius,
+        };
         // SAFETY: 描画中
         unsafe { self.rt.DrawEllipse(&e, self.brush(color), width, None) };
     }
 
     /// 円弧（読み込み中の輪）。角度は度で、0 が真上、時計回り。
-    pub fn arc(&self, center: (f32, f32), radius: f32, start: f32, sweep: f32, color: Color, width: f32) {
+    pub fn arc(
+        &self,
+        center: (f32, f32),
+        radius: f32,
+        start: f32,
+        sweep: f32,
+        color: Color,
+        width: f32,
+    ) {
         let point = |deg: f32| {
             let rad = (deg - 90.0).to_radians();
             Vector2::new(center.0 + radius * rad.cos(), center.1 + radius * rad.sin())
@@ -330,19 +434,29 @@ impl Canvas {
         FACTORIES.with(|fx| {
             // SAFETY: 作った図形はこの中で使い切る
             unsafe {
-                let Ok(geometry) = fx.d2d.CreatePathGeometry() else { return };
+                let Ok(geometry) = fx.d2d.CreatePathGeometry() else {
+                    return;
+                };
                 let Ok(sink) = geometry.Open() else { return };
                 sink.BeginFigure(point(start), D2D1_FIGURE_BEGIN_HOLLOW);
                 sink.AddArc(&D2D1_ARC_SEGMENT {
                     point: point(start + sweep),
-                    size: D2D_SIZE_F { width: radius, height: radius },
+                    size: D2D_SIZE_F {
+                        width: radius,
+                        height: radius,
+                    },
                     rotationAngle: 0.0,
                     sweepDirection: D2D1_SWEEP_DIRECTION_CLOCKWISE,
-                    arcSize: if sweep > 180.0 { D2D1_ARC_SIZE_LARGE } else { D2D1_ARC_SIZE_SMALL },
+                    arcSize: if sweep > 180.0 {
+                        D2D1_ARC_SIZE_LARGE
+                    } else {
+                        D2D1_ARC_SIZE_SMALL
+                    },
                 });
                 sink.EndFigure(D2D1_FIGURE_END_OPEN);
                 let _ = sink.Close();
-                self.rt.DrawGeometry(&geometry, self.brush(color), width, &fx.round);
+                self.rt
+                    .DrawGeometry(&geometry, self.brush(color), width, &fx.round);
             }
         });
     }
@@ -351,27 +465,52 @@ impl Canvas {
     pub fn text(&self, r: Rect, text: &str, style: TextStyle, color: Color, align: Align) {
         if let Some(l) = layout(text, style, r.w, r.h, align, false) {
             // SAFETY: 描画中
-            unsafe { self.rt.DrawTextLayout(Vector2::new(r.x, r.y), &l, self.brush(color), D2D1_DRAW_TEXT_OPTIONS_NONE) };
+            unsafe {
+                self.rt.DrawTextLayout(
+                    Vector2::new(r.x, r.y),
+                    &l,
+                    self.brush(color),
+                    D2D1_DRAW_TEXT_OPTIONS_NONE,
+                )
+            };
         }
     }
 
     /// 折り返す文字。描いた高さを返す。
     pub fn text_wrapped(&self, r: Rect, text: &str, style: TextStyle, color: Color) -> f32 {
-        let Some(l) = layout(text, style, r.w, 10000.0, Align::Left, true) else { return 0.0 };
+        let Some(l) = layout(text, style, r.w, 10000.0, Align::Left, true) else {
+            return 0.0;
+        };
         // SAFETY: 描画中
-        unsafe { self.rt.DrawTextLayout(Vector2::new(r.x, r.y), &l, self.brush(color), D2D1_DRAW_TEXT_OPTIONS_NONE) };
+        unsafe {
+            self.rt.DrawTextLayout(
+                Vector2::new(r.x, r.y),
+                &l,
+                self.brush(color),
+                D2D1_DRAW_TEXT_OPTIONS_NONE,
+            )
+        };
         metrics(&l).height.ceil()
     }
 
     /// アイコンを枠の真ん中に描く。
     pub fn glyph(&self, r: Rect, glyph: char, size: f32, color: Color) {
         let mut buf = [0u8; 4];
-        self.text(r, glyph.encode_utf8(&mut buf), icon(size), color, Align::Center);
+        self.text(
+            r,
+            glyph.encode_utf8(&mut buf),
+            icon(size),
+            color,
+            Align::Center,
+        );
     }
 
     pub fn push_clip(&self, r: Rect) {
         // SAFETY: pop_clip と対で呼ぶ
-        unsafe { self.rt.PushAxisAlignedClip(&r.d2d(), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE) };
+        unsafe {
+            self.rt
+                .PushAxisAlignedClip(&r.d2d(), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE)
+        };
     }
 
     pub fn pop_clip(&self) {

@@ -101,7 +101,10 @@ impl AppSettings {
 
     /// モニター ID の設定（大文字小文字を区別しない）。
     pub fn customization(&self, id: &str) -> Option<&MonitorCustomization> {
-        self.monitors.iter().find(|(k, _)| k.eq_ignore_ascii_case(id)).map(|(_, v)| v)
+        self.monitors
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(id))
+            .map(|(_, v)| v)
     }
 
     pub fn customization_mut(&mut self, id: &str) -> &mut MonitorCustomization {
@@ -225,7 +228,8 @@ mod tests {
     #[test]
     fn 書いた設定を読み直すと同じになる() {
         let mut s = AppSettings::default();
-        s.presets.push(Preset::capture("昼", [("X".to_string(), 70)]));
+        s.presets
+            .push(Preset::capture("昼", [("X".to_string(), 70)]));
         let json = serde_json::to_string_pretty(&s).unwrap();
         assert!(json.contains("\"modifiers\": \"Alt, Control\""));
         assert!(json.contains("\"theme\": \"System\""));
@@ -251,7 +255,13 @@ mod tests {
         std::fs::write(&path, "{ broken").unwrap();
         let store = SettingsStore::new(path.clone());
         let (settings, backup) = store.load();
-        assert_eq!(settings, AppSettings { hotkeys: settings.hotkeys.clone(), ..AppSettings::default() });
+        assert_eq!(
+            settings,
+            AppSettings {
+                hotkeys: settings.hotkeys.clone(),
+                ..AppSettings::default()
+            }
+        );
         assert!(backup.unwrap().exists());
         assert!(!path.exists());
         store.save(&settings).unwrap();

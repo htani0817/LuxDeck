@@ -5,15 +5,17 @@ use std::cell::Cell;
 
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, CreateFontW, CreateSolidBrush, DEFAULT_CHARSET, DeleteObject, FF_DONTCARE,
-    FW_NORMAL, HBRUSH, HDC, HFONT, OUT_DEFAULT_PRECIS, SetBkColor, SetTextColor,
+    CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, CreateFontW, CreateSolidBrush, DEFAULT_CHARSET,
+    DeleteObject, FF_DONTCARE, FW_NORMAL, HBRUSH, HDC, HFONT, OUT_DEFAULT_PRECIS, SetBkColor,
+    SetTextColor,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetFocus, VK_ESCAPE, VK_RETURN};
 use windows::Win32::UI::Shell::{DefSubclassProc, SetWindowSubclass};
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DestroyWindow, ES_AUTOHSCROLL, GetParent, GetWindowTextLengthW,
-    GetWindowTextW, HMENU, MoveWindow, PostMessageW, SW_HIDE, SW_SHOWNA, SendMessageW, SetWindowTextW, ShowWindow,
-    WINDOW_STYLE, WM_CHAR, WM_KEYDOWN, WM_SETFONT, WS_CHILD, WS_TABSTOP,
+    GetWindowTextW, HMENU, MoveWindow, PostMessageW, SW_HIDE, SW_SHOWNA, SendMessageW,
+    SetWindowTextW, ShowWindow, WINDOW_STYLE, WM_CHAR, WM_KEYDOWN, WM_SETFONT, WS_CHILD,
+    WS_TABSTOP,
 };
 use windows::core::{HSTRING, w};
 
@@ -58,14 +60,26 @@ pub fn on_ctlcolor(wparam: WPARAM) -> LRESULT {
     LRESULT(brush)
 }
 
-unsafe extern "system" fn subclass(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM, _id: usize, data: usize) -> LRESULT {
+unsafe extern "system" fn subclass(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+    _id: usize,
+    data: usize,
+) -> LRESULT {
     let vk = wparam.0 as u16;
     match msg {
         WM_KEYDOWN if vk == VK_RETURN.0 || vk == VK_ESCAPE.0 => {
             // SAFETY: 親は生きている（入力欄は親より先に消える）
             unsafe {
                 if let Ok(parent) = GetParent(hwnd) {
-                    let _ = PostMessageW(Some(parent), WM_EDIT_KEY, WPARAM(vk as usize), LPARAM(data as isize));
+                    let _ = PostMessageW(
+                        Some(parent),
+                        WM_EDIT_KEY,
+                        WPARAM(vk as usize),
+                        LPARAM(data as isize),
+                    );
                 }
             }
             LRESULT(0)
@@ -105,7 +119,11 @@ pub struct Edits<K> {
 
 impl<K> Default for Edits<K> {
     fn default() -> Self {
-        Edits { items: Vec::new(), next_id: 100, font: None }
+        Edits {
+            items: Vec::new(),
+            next_id: 100,
+            font: None,
+        }
     }
 }
 
@@ -141,7 +159,12 @@ impl<K: Clone + PartialEq> Edits<K> {
                 w!("Segoe UI"),
             );
             for item in &self.items {
-                SendMessageW(item.hwnd, WM_SETFONT, Some(WPARAM(font.0 as usize)), Some(LPARAM(1)));
+                SendMessageW(
+                    item.hwnd,
+                    WM_SETFONT,
+                    Some(WPARAM(font.0 as usize)),
+                    Some(LPARAM(1)),
+                );
             }
             if let Some((_, old)) = self.font.replace((dpi, font)) {
                 let _ = DeleteObject(old.into());
@@ -152,14 +175,30 @@ impl<K: Clone + PartialEq> Edits<K> {
 
     /// 入力欄を置く。rect は物理ピクセル（EDIT 本体の位置）。initial は作ったときだけ入れる。
     #[allow(clippy::too_many_arguments)]
-    pub fn place(&mut self, parent: HWND, key: K, rect: RECT, visible: bool, initial: &str, placeholder: &str, dpi: u32) -> HWND {
+    pub fn place(
+        &mut self,
+        parent: HWND,
+        key: K,
+        rect: RECT,
+        visible: bool,
+        initial: &str,
+        placeholder: &str,
+        dpi: u32,
+    ) -> HWND {
         let font = self.font(dpi);
         if let Some(item) = self.items.iter_mut().find(|i| i.key == key) {
             item.used = true;
             // SAFETY: 自分で作った入力欄
             unsafe {
                 if item.rect != rect {
-                    let _ = MoveWindow(item.hwnd, rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top, true);
+                    let _ = MoveWindow(
+                        item.hwnd,
+                        rect.left,
+                        rect.top,
+                        rect.right - rect.left,
+                        rect.bottom - rect.top,
+                        true,
+                    );
                     item.rect = rect;
                 }
                 if item.visible != visible {
@@ -189,15 +228,32 @@ impl<K: Clone + PartialEq> Edits<K> {
             ) else {
                 return HWND::default();
             };
-            SendMessageW(hwnd, WM_SETFONT, Some(WPARAM(font.0 as usize)), Some(LPARAM(1)));
+            SendMessageW(
+                hwnd,
+                WM_SETFONT,
+                Some(WPARAM(font.0 as usize)),
+                Some(LPARAM(1)),
+            );
             SendMessageW(hwnd, EM_LIMITTEXT, Some(WPARAM(64)), None);
             let cue = crate::win::to_wide(placeholder);
-            SendMessageW(hwnd, EM_SETCUEBANNER, Some(WPARAM(1)), Some(LPARAM(cue.as_ptr() as isize)));
+            SendMessageW(
+                hwnd,
+                EM_SETCUEBANNER,
+                Some(WPARAM(1)),
+                Some(LPARAM(cue.as_ptr() as isize)),
+            );
             let _ = SetWindowSubclass(hwnd, Some(subclass), 1, id as usize);
             if visible {
                 let _ = ShowWindow(hwnd, SW_SHOWNA);
             }
-            self.items.push(Item { key, hwnd, id, used: true, rect, visible });
+            self.items.push(Item {
+                key,
+                hwnd,
+                id,
+                used: true,
+                rect,
+                visible,
+            });
             hwnd
         }
     }
@@ -219,7 +275,10 @@ impl<K: Clone + PartialEq> Edits<K> {
     }
 
     pub fn key(&self, id: u16) -> Option<K> {
-        self.items.iter().find(|i| i.id == id).map(|i| i.key.clone())
+        self.items
+            .iter()
+            .find(|i| i.id == id)
+            .map(|i| i.key.clone())
     }
 
     pub fn hwnd(&self, key: &K) -> Option<HWND> {
@@ -230,7 +289,10 @@ impl<K: Clone + PartialEq> Edits<K> {
     pub fn focused(&self) -> Option<(K, HWND)> {
         // SAFETY: 値を返すだけ
         let focus = unsafe { GetFocus() };
-        self.items.iter().find(|i| i.hwnd == focus).map(|i| (i.key.clone(), i.hwnd))
+        self.items
+            .iter()
+            .find(|i| i.hwnd == focus)
+            .map(|i| (i.key.clone(), i.hwnd))
     }
 
     pub fn is_focused(&self, key: &K) -> bool {

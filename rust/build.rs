@@ -4,7 +4,11 @@ fn main() {
     let version = env!("CARGO_PKG_VERSION");
     let mut parts: Vec<u32> = version.split('.').map(|p| p.parse().unwrap_or(0)).collect();
     parts.resize(4, 0);
-    let comma = parts.iter().map(|p| p.to_string()).collect::<Vec<_>>().join(",");
+    let comma = parts
+        .iter()
+        .map(|p| p.to_string())
+        .collect::<Vec<_>>()
+        .join(",");
     println!("cargo:rerun-if-changed=res/app.rc");
     println!("cargo:rerun-if-changed=res/app.manifest");
     println!("cargo:rerun-if-changed=res/LuxDeck.ico");
@@ -20,5 +24,7 @@ fn main() {
         .replace("\"app.manifest\"", &format!("\"{}\"", path("app.manifest")));
     let out = std::path::Path::new(&std::env::var("OUT_DIR").unwrap()).join("app.rc");
     std::fs::write(&out, generated).unwrap();
-    embed_resource::compile(&out, embed_resource::NONE).manifest_required().unwrap();
+    embed_resource::compile(&out, embed_resource::NONE)
+        .manifest_required()
+        .unwrap();
 }

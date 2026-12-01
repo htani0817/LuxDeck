@@ -1,7 +1,26 @@
 THIRD-PARTY SOFTWARE NOTICES
 
-LuxDeck itself is licensed under the MIT License (see LICENSE.txt).
-The distribution of LuxDeck includes the following third-party components.
+LuxDeck itself is licensed under the MIT License (see LICENSE).
+
+------------------------------------------------------------------------------
+LuxDeck 2.0.0 and later (rust/)
+------------------------------------------------------------------------------
+
+LuxDeck 2.0.0 is built from the following Rust crates. Each is licensed under
+the MIT License or the Apache License 2.0; the license texts are included in
+each crate's distribution. Run `cargo tree` in rust/ for the full list.
+
+  serde, serde_json, windows, windows-core, windows-numerics
+  (build time only: embed-resource)
+
+The icons in the UI are drawn with the Segoe Fluent Icons / Segoe MDL2 Assets
+fonts that ship with Windows. They are not included in the executable.
+
+------------------------------------------------------------------------------
+LuxDeck 1.x (src/, C# and WinUI 3)
+------------------------------------------------------------------------------
+
+The distribution of LuxDeck 1.x includes the following third-party components.
 
 ==============================================================================
 Microsoft Windows App SDK (Microsoft.WindowsAppSDK.*)

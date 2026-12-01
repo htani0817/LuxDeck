@@ -8,7 +8,9 @@ const MAX_BYTES: u64 = 1024 * 1024;
 static LOCK: Mutex<()> = Mutex::new(());
 
 pub fn data_dir() -> PathBuf {
-    let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
+    let base = std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .unwrap_or_else(std::env::temp_dir);
     base.join("LuxDeck")
 }
 
@@ -39,8 +41,13 @@ fn write(level: &str, message: &str) {
         let _ = std::fs::rename(&path, path.with_extension("log.old"));
     }
     let (y, mo, d, h, mi, s, ms) = crate::core::local_time();
-    let line = format!("{y:04}-{mo:02}-{d:02} {h:02}:{mi:02}:{s:02}.{ms:03} [{level}] {message}\r\n");
-    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+    let line =
+        format!("{y:04}-{mo:02}-{d:02} {h:02}:{mi:02}:{s:02}.{ms:03} [{level}] {message}\r\n");
+    if let Ok(mut file) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)
+    {
         let _ = file.write_all(line.as_bytes());
     }
 }

@@ -6,10 +6,10 @@ use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::UI::Input::KeyboardAndMouse::{SetFocus, VK_ESCAPE, VK_RETURN};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, GetForegroundWindow, HWND_TOPMOST, KillTimer, PostMessageW, SW_HIDE, SWP_NOACTIVATE,
-    SWP_SHOWWINDOW, SetForegroundWindow, SetTimer, SetWindowPos, ShowWindow, WA_INACTIVE, WM_ACTIVATE, WM_CLOSE,
-    WM_COMMAND, WM_DPICHANGED, WM_ERASEBKGND, WM_KEYDOWN, WM_PAINT, WM_TIMER, WS_CLIPCHILDREN, WS_EX_TOOLWINDOW,
-    WS_EX_TOPMOST, WS_POPUP,
+    CreateWindowExW, GetForegroundWindow, HWND_TOPMOST, KillTimer, PostMessageW, SW_HIDE,
+    SWP_NOACTIVATE, SWP_SHOWWINDOW, SetForegroundWindow, SetTimer, SetWindowPos, ShowWindow,
+    WA_INACTIVE, WM_ACTIVATE, WM_CLOSE, WM_COMMAND, WM_DPICHANGED, WM_ERASEBKGND, WM_KEYDOWN,
+    WM_PAINT, WM_TIMER, WS_CLIPCHILDREN, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 
 use super::edit::{self, Edits};
@@ -29,8 +29,7 @@ const FOOTER_H: f32 = 49.0;
 const GAP: f32 = 8.0;
 const PLACEHOLDER_H: f32 = 68.0;
 const POPUP_W: f32 = 292.0;
-const UNSUPPORTED_TEXT: &str =
-    "このモニターは PC から明るさを変えられません。モニター本体のメニューで DDC/CI をオンにすると使えることがあります。";
+const UNSUPPORTED_TEXT: &str = "このモニターは PC から明るさを変えられません。モニター本体のメニューで DDC/CI をオンにすると使えることがあります。";
 const POPUP_CAPTION: &str = "モニターごとの明るさを保存します。";
 
 const TIMER_ANIM: usize = 10;
@@ -42,7 +41,10 @@ pub enum Hit {
     DisplaySettings,
     OpenSettings,
     AllSlider,
-    Slider { id: String, contrast: bool },
+    Slider {
+        id: String,
+        contrast: bool,
+    },
     Expand(String),
     More(String),
     Presets,
@@ -165,11 +167,27 @@ pub fn reposition(app: &mut App) {
     let content = (content_height(app).max(160.0) * scale).ceil() as i32;
     let height = content.min(work.bottom - work.top - margin * 2);
     let f = &mut app.flyout;
-    let x = if f.edge == TaskbarEdge::Left { work.left + margin } else { work.right - width - margin };
-    let y = if f.edge == TaskbarEdge::Top { work.top + margin } else { work.bottom - height - margin };
+    let x = if f.edge == TaskbarEdge::Left {
+        work.left + margin
+    } else {
+        work.right - width - margin
+    };
+    let y = if f.edge == TaskbarEdge::Top {
+        work.top + margin
+    } else {
+        work.bottom - height - margin
+    };
     // SAFETY: 自分のウィンドウ
     unsafe {
-        let _ = SetWindowPos(f.s.hwnd, Some(HWND_TOPMOST), x, y, width, height, SWP_NOACTIVATE);
+        let _ = SetWindowPos(
+            f.s.hwnd,
+            Some(HWND_TOPMOST),
+            x,
+            y,
+            width,
+            height,
+            SWP_NOACTIVATE,
+        );
     }
     clamp_scroll(app);
     app.flyout.s.invalidate();
@@ -195,7 +213,18 @@ pub fn show(app: &mut App, anchor: Option<POINT>) {
     reposition(app);
     // SAFETY: 自分のウィンドウ
     unsafe {
-        let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, SWP_SHOWWINDOW | SWP_NOACTIVATE | windows::Win32::UI::WindowsAndMessaging::SWP_NOMOVE | windows::Win32::UI::WindowsAndMessaging::SWP_NOSIZE);
+        let _ = SetWindowPos(
+            hwnd,
+            Some(HWND_TOPMOST),
+            0,
+            0,
+            0,
+            0,
+            SWP_SHOWWINDOW
+                | SWP_NOACTIVATE
+                | windows::Win32::UI::WindowsAndMessaging::SWP_NOMOVE
+                | windows::Win32::UI::WindowsAndMessaging::SWP_NOSIZE,
+        );
         if anchor.is_none() {
             let _ = SetForegroundWindow(hwnd);
             let _ = SetFocus(Some(hwnd));
@@ -206,7 +235,8 @@ pub fn show(app: &mut App, anchor: Option<POINT>) {
 }
 
 fn update_spinner(app: &App) {
-    let spinning = app.flyout.visible && app.service.scanning && app.service.visible(&app.settings).is_empty();
+    let spinning =
+        app.flyout.visible && app.service.scanning && app.service.visible(&app.settings).is_empty();
     // SAFETY: 自分のウィンドウ
     unsafe {
         if spinning {
@@ -231,7 +261,10 @@ fn ease_out(t: f32) -> f32 {
 
 /// ボタンの位置（クライアントの DIP）を画面の座標にする。
 fn to_screen(hwnd: HWND, scale: f32, x: f32, y: f32) -> POINT {
-    let mut p = POINT { x: (x * scale).round() as i32, y: (y * scale).round() as i32 };
+    let mut p = POINT {
+        x: (x * scale).round() as i32,
+        y: (y * scale).round() as i32,
+    };
     // SAFETY: 受け取り先は手元の変数
     let _ = unsafe { ClientToScreen(hwnd, &mut p) };
     p
@@ -266,7 +299,14 @@ pub fn handle(app: &mut App, msg: u32, wparam: WPARAM, lparam: LPARAM) -> Option
             if (wparam.0 & 0xFFFF) as u32 == WA_INACTIVE {
                 // フォーカスが移り終わってから確かめる（メニューを出したときなどは閉じない）
                 // SAFETY: 自分のウィンドウ
-                let _ = unsafe { PostMessageW(Some(app.flyout.s.hwnd), WM_APP_CHECK_ACTIVE, WPARAM(0), LPARAM(0)) };
+                let _ = unsafe {
+                    PostMessageW(
+                        Some(app.flyout.s.hwnd),
+                        WM_APP_CHECK_ACTIVE,
+                        WPARAM(0),
+                        LPARAM(0),
+                    )
+                };
             }
             None
         }
@@ -341,7 +381,8 @@ fn on_pointer(app: &mut App, event: Pointer<Hit>) {
             Some(hit @ (Hit::AllSlider | Hit::Slider { .. })) => {
                 // スライダーの上でホイールを回すと明るさを変える（刻みは設定の値）
                 let current = slider_current(app, &hit);
-                let next = brightness::step(current, app.settings.general.step_percent, delta.signum());
+                let next =
+                    brightness::step(current, app.settings.general.step_percent, delta.signum());
                 set_slider(app, &hit, next);
             }
             _ => {
@@ -372,7 +413,11 @@ fn set_slider(app: &mut App, hit: &Hit, value: i32) {
         Hit::AllSlider => app.set_all(value),
         Hit::Slider { id, contrast } => {
             if let Some(m) = app.service.all.iter_mut().find(|m| m.id() == id) {
-                let changed = if *contrast { m.set_contrast(value) } else { m.set_brightness(value) };
+                let changed = if *contrast {
+                    m.set_contrast(value)
+                } else {
+                    m.set_brightness(value)
+                };
                 if changed {
                     app.on_brightness_changed();
                 }
@@ -406,10 +451,22 @@ fn on_click(app: &mut App, hit: Hit) {
             reposition(app);
         }
         Hit::More(id) => {
-            let Some(rect) = app.flyout.s.ui.regions.iter().find(|r| r.hit == Hit::More(id.clone())).map(|r| r.rect) else {
+            let Some(rect) = app
+                .flyout
+                .s
+                .ui
+                .regions
+                .iter()
+                .find(|r| r.hit == Hit::More(id.clone()))
+                .map(|r| r.rect)
+            else {
                 return;
             };
-            let supported = app.service.all.iter().any(|m| m.id() == id && m.is_supported());
+            let supported = app
+                .service
+                .all
+                .iter()
+                .any(|m| m.id() == id && m.is_supported());
             let mut menu = Menu::default();
             if supported {
                 let mut levels = Menu::default();
@@ -426,23 +483,41 @@ fn on_click(app: &mut App, hit: Hit) {
                 menu.separator();
             }
             let hide_id = id.clone();
-            menu.add("このモニターを一覧から隠す", move |app: &mut App| {
-                app.settings.customization_mut(&hide_id).hidden = true;
-                app.settings_changed();
-            });
-            menu.add("名前を変える・隠したモニターを戻す...", |app: &mut App| {
-                hide(app);
-                app.open_settings(Some("monitors"));
-            });
+            menu.add(
+                "このモニターを一覧から隠す",
+                move |app: &mut App| {
+                    app.settings.customization_mut(&hide_id).hidden = true;
+                    app.settings_changed();
+                },
+            );
+            menu.add(
+                "名前を変える・隠したモニターを戻す...",
+                |app: &mut App| {
+                    hide(app);
+                    app.open_settings(Some("monitors"));
+                },
+            );
             let at = to_screen(hwnd, scale, rect.right(), rect.bottom());
             app::show_menu(menu, hwnd, at, MenuAlign::TopRight);
         }
         Hit::Presets => {
-            let Some(rect) = app.flyout.s.ui.regions.iter().find(|r| r.hit == Hit::Presets).map(|r| r.rect) else { return };
+            let Some(rect) = app
+                .flyout
+                .s
+                .ui
+                .regions
+                .iter()
+                .find(|r| r.hit == Hit::Presets)
+                .map(|r| r.rect)
+            else {
+                return;
+            };
             let mut menu = Menu::default();
             for preset in &app.settings.presets {
                 let pid = preset.id.clone();
-                menu.add(preset.name.clone(), move |app: &mut App| app.apply_preset(&pid, false));
+                menu.add(preset.name.clone(), move |app: &mut App| {
+                    app.apply_preset(&pid, false)
+                });
             }
             if app.settings.presets.is_empty() {
                 menu.add_disabled("保存したプリセットはありません");
@@ -476,7 +551,12 @@ fn close_popup(app: &mut App) {
 }
 
 fn save_popup(app: &mut App) {
-    let name = app.flyout.edits.hwnd(&EditKey::PresetName).map(edit::text).unwrap_or_default();
+    let name = app
+        .flyout
+        .edits
+        .hwnd(&EditKey::PresetName)
+        .map(edit::text)
+        .unwrap_or_default();
     close_popup(app);
     app.save_preset(&name);
 }
@@ -488,12 +568,30 @@ fn paint(app: &mut App) {
         TaskbarEdge::Left | TaskbarEdge::Right => 0.0,
         TaskbarEdge::Bottom => 24.0,
     };
-    let (slide, alpha) =
-        if app.flyout.animating { (from * (1.0 - ease_out(anim / 260.0)), (anim / 140.0).min(1.0)) } else { (0.0, 1.0) };
+    let (slide, alpha) = if app.flyout.animating {
+        (
+            from * (1.0 - ease_out(anim / 260.0)),
+            (anim / 140.0).min(1.0),
+        )
+    } else {
+        (0.0, 1.0)
+    };
     let spin = (anim * 0.36) % 360.0;
 
-    let App { flyout, settings, service, theme, .. } = app;
-    let Flyout { s, edits, scroll, popup, .. } = flyout;
+    let App {
+        flyout,
+        settings,
+        service,
+        theme,
+        ..
+    } = app;
+    let Flyout {
+        s,
+        edits,
+        scroll,
+        popup,
+        ..
+    } = flyout;
     let hwnd = s.hwnd;
     let dpi = s.dpi();
     let scale = dpi as f32 / 96.0;
@@ -508,12 +606,26 @@ fn paint(app: &mut App) {
 
         // ---- 見出し ----
         p.c.translate(0.0, slide);
-        p.c.glyph(Rect::new(16.0, 0.0, 16.0, HEADER_H), glyph::BRIGHTNESS, 16.0, theme.text);
-        p.text(Rect::new(42.0, 0.0, 200.0, HEADER_H), "明るさ", BODY_STRONG, theme.text);
+        p.c.glyph(
+            Rect::new(16.0, 0.0, 16.0, HEADER_H),
+            glyph::BRIGHTNESS,
+            16.0,
+            theme.text,
+        );
+        p.text(
+            Rect::new(42.0, 0.0, 200.0, HEADER_H),
+            "明るさ",
+            BODY_STRONG,
+            theme.text,
+        );
         let mut bx = w - 8.0 - 32.0;
         for (hit, g, tip) in [
             (Hit::OpenSettings, glyph::SETTINGS, "LuxDeck の設定"),
-            (Hit::DisplaySettings, glyph::MONITOR, "Windows のディスプレイ設定"),
+            (
+                Hit::DisplaySettings,
+                glyph::MONITOR,
+                "Windows のディスプレイ設定",
+            ),
             (Hit::Rescan, glyph::REFRESH, "モニターを探し直す"),
         ] {
             p.icon_button(Rect::new(bx, 10.0, 32.0, 32.0), g, 15.0, hit, tip);
@@ -533,8 +645,22 @@ fn paint(app: &mut App) {
             any = true;
             let r = Rect::new(x, y, cw, 92.0);
             p.card(r);
-            card_header(&mut p, r, glyph::MONITORS, "すべてのモニター", "動かすと、すべてのモニターを同じ明るさにします");
-            slider_row(&mut p, r, r.y + 10.0 + 36.0 + 6.0, glyph::BRIGHTNESS, value, Hit::AllSlider, true);
+            card_header(
+                &mut p,
+                r,
+                glyph::MONITORS,
+                "すべてのモニター",
+                "動かすと、すべてのモニターを同じ明るさにします",
+            );
+            slider_row(
+                &mut p,
+                r,
+                r.y + 10.0 + 36.0 + 6.0,
+                glyph::BRIGHTNESS,
+                value,
+                Hit::AllSlider,
+                true,
+            );
             y += 92.0 + GAP;
         }
         for &i in &service.visible(settings) {
@@ -572,29 +698,86 @@ fn paint(app: &mut App) {
                 if let Some(fill) = fill {
                     p.c.fill_round(expand, widgets::CONTROL_RADIUS, fill);
                 }
-                p.c.glyph(Rect::new(expand.x + 8.0, expand.y, 12.0, 32.0), glyph::CONTRAST, 12.0, theme.text);
-                let chevron = if m.expanded { glyph::CHEVRON_UP } else { glyph::CHEVRON_DOWN };
-                p.c.glyph(Rect::new(expand.x + 26.0, expand.y, 10.0, 32.0), chevron, 10.0, theme.text);
+                p.c.glyph(
+                    Rect::new(expand.x + 8.0, expand.y, 12.0, 32.0),
+                    glyph::CONTRAST,
+                    12.0,
+                    theme.text,
+                );
+                let chevron = if m.expanded {
+                    glyph::CHEVRON_UP
+                } else {
+                    glyph::CHEVRON_DOWN
+                };
+                p.c.glyph(
+                    Rect::new(expand.x + 26.0, expand.y, 10.0, 32.0),
+                    chevron,
+                    10.0,
+                    theme.text,
+                );
                 p.region(expand, hit, Some("コントラスト"));
                 right = expand.x - 10.0;
             }
             if m.info.is_primary {
-                let tw = gfx::measure("メイン", gfx::TextStyle { size: 11.0, ..CAPTION }).ceil();
+                let tw = gfx::measure(
+                    "メイン",
+                    gfx::TextStyle {
+                        size: 11.0,
+                        ..CAPTION
+                    },
+                )
+                .ceil();
                 let badge = Rect::new(right - tw - 16.0, more.y + 6.0, tw + 16.0, 19.0);
                 p.c.fill_round(badge, 9.5, theme.accent);
-                p.c.text(badge, "メイン", gfx::TextStyle { size: 11.0, ..CAPTION }, theme.on_accent, Align::Center);
+                p.c.text(
+                    badge,
+                    "メイン",
+                    gfx::TextStyle {
+                        size: 11.0,
+                        ..CAPTION
+                    },
+                    theme.on_accent,
+                    Align::Center,
+                );
                 right = badge.x - 10.0;
             }
-            card_header_text(&mut p, r, glyph::for_monitor(m.info.is_internal), &name, &sub, right);
-            p.icon_button(more, glyph::MORE, 14.0, Hit::More(m.id().to_string()), "モニターのメニュー");
+            card_header_text(
+                &mut p,
+                r,
+                glyph::for_monitor(m.info.is_internal),
+                &name,
+                &sub,
+                right,
+            );
+            p.icon_button(
+                more,
+                glyph::MORE,
+                14.0,
+                Hit::More(m.id().to_string()),
+                "モニターのメニュー",
+            );
 
             if m.is_supported() {
                 let row = r.y + 10.0 + 36.0 + 6.0;
-                let hit = Hit::Slider { id: m.id().to_string(), contrast: false };
+                let hit = Hit::Slider {
+                    id: m.id().to_string(),
+                    contrast: false,
+                };
                 slider_row(&mut p, r, row, glyph::BRIGHTNESS, m.brightness, hit, true);
                 if m.expanded && m.has_contrast {
-                    let hit = Hit::Slider { id: m.id().to_string(), contrast: true };
-                    slider_row(&mut p, r, row + 34.0, glyph::CONTRAST, m.contrast, hit, false);
+                    let hit = Hit::Slider {
+                        id: m.id().to_string(),
+                        contrast: true,
+                    };
+                    slider_row(
+                        &mut p,
+                        r,
+                        row + 34.0,
+                        glyph::CONTRAST,
+                        m.contrast,
+                        hit,
+                        false,
+                    );
                 }
             } else {
                 let tr = Rect::new(r.x + 14.0, r.y + 10.0 + 36.0 + 8.0, cw - 28.0, 100.0);
@@ -610,9 +793,21 @@ fn paint(app: &mut App) {
                 let total = 16.0 + 10.0 + tw;
                 let left = r.x + (r.w - total) / 2.0;
                 p.spinner((left + 8.0, r.y + r.h / 2.0), 8.0, spin);
-                p.c.text(Rect::new(left + 26.0, r.y, tw + 1.0, r.h), text, BODY, theme.text_secondary, Align::Left);
+                p.c.text(
+                    Rect::new(left + 26.0, r.y, tw + 1.0, r.h),
+                    text,
+                    BODY,
+                    theme.text_secondary,
+                    Align::Left,
+                );
             } else {
-                p.c.text(r, "モニターが見つかりません", BODY, theme.text_secondary, Align::Center);
+                p.c.text(
+                    r,
+                    "モニターが見つかりません",
+                    BODY,
+                    theme.text_secondary,
+                    Align::Center,
+                );
             }
         }
         p.c.pop_clip();
@@ -622,10 +817,30 @@ fn paint(app: &mut App) {
         p.c.translate(0.0, slide);
         let fy = h - FOOTER_H;
         p.c.fill(Rect::new(0.0, fy, w, 1.0), theme.divider);
-        let preset_w = P::<Hit>::button_width("プリセット", Some(glyph::PRESETS), Some(glyph::CHEVRON_DOWN));
-        p.button(Rect::new(12.0, fy + 9.0, preset_w, 32.0), "プリセット", Some(glyph::PRESETS), Some(glyph::CHEVRON_DOWN), Hit::Presets, false, true);
+        let preset_w = P::<Hit>::button_width(
+            "プリセット",
+            Some(glyph::PRESETS),
+            Some(glyph::CHEVRON_DOWN),
+        );
+        p.button(
+            Rect::new(12.0, fy + 9.0, preset_w, 32.0),
+            "プリセット",
+            Some(glyph::PRESETS),
+            Some(glyph::CHEVRON_DOWN),
+            Hit::Presets,
+            false,
+            true,
+        );
         let night_w = P::<Hit>::button_width("夜間モード", None, Some(glyph::OPEN_EXTERNAL));
-        p.button(Rect::new(w - 12.0 - night_w, fy + 9.0, night_w, 32.0), "夜間モード", None, Some(glyph::OPEN_EXTERNAL), Hit::NightLight, false, true);
+        p.button(
+            Rect::new(w - 12.0 - night_w, fy + 9.0, night_w, 32.0),
+            "夜間モード",
+            None,
+            Some(glyph::OPEN_EXTERNAL),
+            Hit::NightLight,
+            false,
+            true,
+        );
 
         // ---- 今の明るさを保存する小窓 ----
         if popup {
@@ -637,24 +852,54 @@ fn paint(app: &mut App) {
             let pr = Rect::new(12.0, (fy - 4.0 - ph).max(4.0), POPUP_W, ph);
             for i in 1..=4 {
                 let k = i as f32 * 2.0;
-                p.c.fill_round(pr.inset(-k, -k + 2.0, -k, -k - 2.0), 8.0 + k, gfx_shadow(theme.dark, i));
+                p.c.fill_round(
+                    pr.inset(-k, -k + 2.0, -k, -k - 2.0),
+                    8.0 + k,
+                    gfx_shadow(theme.dark, i),
+                );
             }
             p.c.fill_round(pr, 8.0, theme.card);
             p.c.stroke_round(pr, 8.0, theme.card_stroke, 1.0);
             p.region(pr, Hit::PopupInside, None);
             let mut yy = pr.y + 16.0;
-            p.text(Rect::new(pr.x + 16.0, yy, inner, 20.0), "今の明るさをプリセットに保存", BODY_STRONG, theme.text);
+            p.text(
+                Rect::new(pr.x + 16.0, yy, inner, 20.0),
+                "今の明るさをプリセットに保存",
+                BODY_STRONG,
+                theme.text,
+            );
             yy += 30.0;
-            p.c.text_wrapped(Rect::new(pr.x + 16.0, yy, inner, caption_h), POPUP_CAPTION, CAPTION, theme.text_secondary);
+            p.c.text_wrapped(
+                Rect::new(pr.x + 16.0, yy, inner, caption_h),
+                POPUP_CAPTION,
+                CAPTION,
+                theme.text_secondary,
+            );
             yy += caption_h + 10.0;
             let input = Rect::new(pr.x + 16.0, yy, inner, 32.0);
             let focused = edits.is_focused(&EditKey::PresetName);
             p.input_box(input, focused);
             let er = widgets::edit_rect(input, p.c, scale);
-            let edit_hwnd = edits.place(hwnd, EditKey::PresetName, er, true, "", "例: 昼、夜、映画", dpi);
+            let edit_hwnd = edits.place(
+                hwnd,
+                EditKey::PresetName,
+                er,
+                true,
+                "",
+                "例: 昼、夜、映画",
+                dpi,
+            );
             yy += 42.0;
             let sw = P::<Hit>::button_width("保存", None, None).max(64.0);
-            p.button(Rect::new(pr.right() - 16.0 - sw, yy, sw, 32.0), "保存", None, None, Hit::PopupSave, true, true);
+            p.button(
+                Rect::new(pr.right() - 16.0 - sw, yy, sw, 32.0),
+                "保存",
+                None,
+                None,
+                Hit::PopupSave,
+                true,
+                true,
+            );
             if !focused && !edit_hwnd.0.is_null() {
                 // 開いたらすぐ名前を打てるように
                 app::defer(move || {
@@ -683,8 +928,20 @@ fn card_header_text(p: &mut P<Hit>, r: Rect, glyph: char, name: &str, sub: &str,
     p.c.glyph(Rect::new(r.x + 14.0, top, 18.0, 36.0), glyph, 18.0, t.text);
     let tx = r.x + 14.0 + 18.0 + 10.0;
     let tw = (right - tx).max(10.0);
-    p.c.text(Rect::new(tx, top, tw, 20.0), name, BODY_STRONG, t.text, Align::Left);
-    p.c.text(Rect::new(tx, top + 20.0, tw, 16.0), sub, CAPTION, t.text_secondary, Align::Left);
+    p.c.text(
+        Rect::new(tx, top, tw, 20.0),
+        name,
+        BODY_STRONG,
+        t.text,
+        Align::Left,
+    );
+    p.c.text(
+        Rect::new(tx, top + 20.0, tw, 16.0),
+        sub,
+        CAPTION,
+        t.text_secondary,
+        Align::Left,
+    );
 }
 
 /// スライダーの行（アイコン・スライダー・値）。
@@ -696,5 +953,11 @@ fn slider_row(p: &mut P<Hit>, card: Rect, y: f32, glyph: char, value: i32, hit: 
     let slider = Rect::new(x + 34.0, y, w - 32.0 - 2.0 - 34.0 - 2.0 - 32.0 - 2.0, 32.0);
     p.slider(slider, value, hit);
     let vr = Rect::new(slider.right() + 2.0, y, 34.0, 32.0);
-    p.c.text(vr, &value.to_string(), if strong { BODY_STRONG } else { BODY }, t.text, Align::Right);
+    p.c.text(
+        vr,
+        &value.to_string(),
+        if strong { BODY_STRONG } else { BODY },
+        t.text,
+        Align::Right,
+    );
 }

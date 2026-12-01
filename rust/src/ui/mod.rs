@@ -14,11 +14,12 @@ use std::cell::Cell;
 
 use windows::Win32::Foundation::HWND;
 use windows::Win32::Graphics::Dwm::{
-    DWMWA_CAPTION_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND,
-    DwmSetWindowAttribute,
+    DWMWA_CAPTION_COLOR, DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE,
+    DWMWCP_ROUND, DwmSetWindowAttribute,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CS_HREDRAW, CS_VREDRAW, IDC_ARROW, LoadCursorW, LoadIconW, RegisterClassExW, WNDCLASSEXW, WNDPROC,
+    CS_HREDRAW, CS_VREDRAW, IDC_ARROW, LoadCursorW, LoadIconW, RegisterClassExW, WNDCLASSEXW,
+    WNDPROC,
 };
 use windows::core::{BOOL, PCWSTR, w};
 
@@ -39,13 +40,15 @@ pub const CLASS: PCWSTR = w!("LuxDeck.Window");
 pub fn register_class(proc: WNDPROC) {
     // SAFETY: 静的な名前とアプリのアイコン（リソース番号 1）
     unsafe {
-        let instance = windows::Win32::System::LibraryLoader::GetModuleHandleW(None).unwrap_or_default();
+        let instance =
+            windows::Win32::System::LibraryLoader::GetModuleHandleW(None).unwrap_or_default();
         let wc = WNDCLASSEXW {
             cbSize: size_of::<WNDCLASSEXW>() as u32,
             style: CS_HREDRAW | CS_VREDRAW,
             lpfnWndProc: proc,
             hInstance: instance.into(),
-            hIcon: LoadIconW(Some(instance.into()), PCWSTR(1 as *const u16)).unwrap_or_default(),
+            hIcon: LoadIconW(Some(instance.into()), crate::win::int_resource(1))
+                .unwrap_or_default(),
             hCursor: LoadCursorW(None, IDC_ARROW).unwrap_or_default(),
             lpszClassName: CLASS,
             ..Default::default()
@@ -59,10 +62,20 @@ pub fn apply_frame(hwnd: HWND, dark: bool, round: bool, caption: Option<theme::C
     // SAFETY: 値はこの関数の中の変数
     unsafe {
         let value = BOOL::from(dark);
-        let _ = DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &value as *const _ as _, 4);
+        let _ = DwmSetWindowAttribute(
+            hwnd,
+            DWMWA_USE_IMMERSIVE_DARK_MODE,
+            &value as *const _ as _,
+            4,
+        );
         if round {
             let pref = DWMWCP_ROUND;
-            let _ = DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &pref as *const _ as _, 4);
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_WINDOW_CORNER_PREFERENCE,
+                &pref as *const _ as _,
+                4,
+            );
         }
         if let Some(c) = caption {
             let color = theme::colorref(c);

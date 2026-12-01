@@ -3,14 +3,17 @@
 use std::collections::HashMap;
 
 use windows::Win32::Devices::Display::{
-    DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME, DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME, DISPLAYCONFIG_MODE_INFO,
-    DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_EMBEDDED, DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL,
-    DISPLAYCONFIG_OUTPUT_TECHNOLOGY_LVDS, DISPLAYCONFIG_OUTPUT_TECHNOLOGY_UDI_EMBEDDED, DISPLAYCONFIG_PATH_INFO,
+    DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME, DISPLAYCONFIG_DEVICE_INFO_GET_TARGET_NAME,
+    DISPLAYCONFIG_MODE_INFO, DISPLAYCONFIG_OUTPUT_TECHNOLOGY_DISPLAYPORT_EMBEDDED,
+    DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL, DISPLAYCONFIG_OUTPUT_TECHNOLOGY_LVDS,
+    DISPLAYCONFIG_OUTPUT_TECHNOLOGY_UDI_EMBEDDED, DISPLAYCONFIG_PATH_INFO,
     DISPLAYCONFIG_SOURCE_DEVICE_NAME, DISPLAYCONFIG_TARGET_DEVICE_NAME, DisplayConfigGetDeviceInfo,
     GetDisplayConfigBufferSizes, QDC_ONLY_ACTIVE_PATHS, QueryDisplayConfig,
 };
 use windows::Win32::Foundation::{ERROR_INSUFFICIENT_BUFFER, LPARAM, RECT, WIN32_ERROR};
-use windows::Win32::Graphics::Gdi::{EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFOEXW};
+use windows::Win32::Graphics::Gdi::{
+    EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFOEXW,
+};
 use windows::core::BOOL;
 
 use crate::log;
@@ -44,7 +47,12 @@ pub fn get_all() -> Vec<DisplayInfo> {
     let targets = target_names();
     let mut raw: Vec<Raw> = Vec::new();
 
-    unsafe extern "system" fn callback(monitor: HMONITOR, _: HDC, _: *mut RECT, data: LPARAM) -> BOOL {
+    unsafe extern "system" fn callback(
+        monitor: HMONITOR,
+        _: HDC,
+        _: *mut RECT,
+        data: LPARAM,
+    ) -> BOOL {
         // SAFETY: data は get_all の raw を指している
         let raw = unsafe { &mut *(data.0 as *mut Vec<Raw>) };
         let mut info = MONITORINFOEXW::default();
@@ -63,15 +71,27 @@ pub fn get_all() -> Vec<DisplayInfo> {
 
     // SAFETY: callback は列挙の間だけ raw を使う
     unsafe {
-        let _ = EnumDisplayMonitors(None, None, Some(callback), LPARAM(&mut raw as *mut _ as isize));
+        let _ = EnumDisplayMonitors(
+            None,
+            None,
+            Some(callback),
+            LPARAM(&mut raw as *mut _ as isize),
+        );
     }
 
-    let primary = raw.iter().find(|m| m.is_primary).map(|m| m.bounds).unwrap_or_default();
+    let primary = raw
+        .iter()
+        .find(|m| m.is_primary)
+        .map(|m| m.bounds)
+        .unwrap_or_default();
     raw.sort_by_key(|m| display_number(&m.device));
     raw.into_iter()
         .map(|m| {
             let target = targets.get(&m.device.to_ascii_uppercase());
-            let id = target.map(|t| t.path.clone()).filter(|p| !p.is_empty()).unwrap_or_else(|| m.device.clone());
+            let id = target
+                .map(|t| t.path.clone())
+                .filter(|p| !p.is_empty())
+                .unwrap_or_else(|| m.device.clone());
             DisplayInfo {
                 handle: m.handle,
                 id,
@@ -101,7 +121,11 @@ fn target_names() -> HashMap<String, Target> {
         let mut path_count = 0u32;
         let mut mode_count = 0u32;
         // SAFETY: 数を受け取るだけ
-        if unsafe { GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &mut path_count, &mut mode_count) }.is_err() {
+        if unsafe {
+            GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, &mut path_count, &mut mode_count)
+        }
+        .is_err()
+        {
             return result;
         }
         paths = vec![DISPLAYCONFIG_PATH_INFO::default(); path_count as usize];
@@ -142,7 +166,8 @@ fn target_names() -> HashMap<String, Target> {
         target.header.id = path.targetInfo.id;
         // SAFETY: ヘッダーの size に合った構造体を渡している
         let ok = unsafe {
-            DisplayConfigGetDeviceInfo(&mut source.header) == 0 && DisplayConfigGetDeviceInfo(&mut target.header) == 0
+            DisplayConfigGetDeviceInfo(&mut source.header) == 0
+                && DisplayConfigGetDeviceInfo(&mut target.header) == 0
         };
         if !ok {
             continue;
@@ -153,11 +178,13 @@ fn target_names() -> HashMap<String, Target> {
             || tech == DISPLAYCONFIG_OUTPUT_TECHNOLOGY_UDI_EMBEDDED
             || tech == DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL;
         // 複製表示で 1 つの画面に複数のモニターがあるときは、最初の 1 台を代表にする
-        result.entry(from_wide(&source.viewGdiDeviceName).to_ascii_uppercase()).or_insert(Target {
-            friendly_name: from_wide(&target.monitorFriendlyDeviceName),
-            path: from_wide(&target.monitorDevicePath),
-            is_internal,
-        });
+        result
+            .entry(from_wide(&source.viewGdiDeviceName).to_ascii_uppercase())
+            .or_insert(Target {
+                friendly_name: from_wide(&target.monitorFriendlyDeviceName),
+                path: from_wide(&target.monitorDevicePath),
+                is_internal,
+            });
     }
     result
 }
@@ -168,14 +195,27 @@ fn from_wide(buffer: &[u16]) -> String {
 }
 
 fn display_number(device: &str) -> u32 {
-    let digits: String = device.chars().rev().take_while(char::is_ascii_digit).collect();
-    digits.chars().rev().collect::<String>().parse().unwrap_or(u32::MAX)
+    let digits: String = device
+        .chars()
+        .rev()
+        .take_while(char::is_ascii_digit)
+        .collect();
+    digits
+        .chars()
+        .rev()
+        .collect::<String>()
+        .parse()
+        .unwrap_or(u32::MAX)
 }
 
 /// 「ディスプレイ 1 (上)」のように、番号とメインモニターから見た向きで呼ぶ。
 fn make_label(device: &str, bounds: RECT, is_primary: bool, primary: RECT) -> String {
     let number = display_number(device);
-    let name = if number == u32::MAX { device.to_string() } else { format!("ディスプレイ {number}") };
+    let name = if number == u32::MAX {
+        device.to_string()
+    } else {
+        format!("ディスプレイ {number}")
+    };
     if is_primary {
         return format!("{name} (メイン)");
     }
