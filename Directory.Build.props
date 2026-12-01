@@ -7,6 +7,6 @@
     <Deterministic>true</Deterministic>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <!-- Windows 向けプロジェクト共通の TFM（Windows 11 22H2 SDK でビルドし、Windows 11 21H2 以降で動かす） -->
-    <BrightDeckWindowsTfm>net10.0-windows10.0.22621.0</BrightDeckWindowsTfm>
+    <LuxDeckWindowsTfm>net10.0-windows10.0.22621.0</LuxDeckWindowsTfm>
   </PropertyGroup>
 </Project>

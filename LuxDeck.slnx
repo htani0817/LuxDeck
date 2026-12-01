@@ -1,0 +1,16 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="ARM64" />
+  </Configurations>
+  <Folder Name="/src/">
+    <Project Path="src/LuxDeck.Core/LuxDeck.Core.csproj" />
+    <Project Path="src/LuxDeck.App/LuxDeck.App.csproj">
+      <Platform Solution="*|x64" Project="x64" />
+      <Platform Solution="*|ARM64" Project="ARM64" />
+    </Project>
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/LuxDeck.Core.Tests/LuxDeck.Core.Tests.csproj" />
+  </Folder>
+</Solution>

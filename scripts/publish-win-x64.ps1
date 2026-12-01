@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 
 $projectRoot = Split-Path -Parent $PSScriptRoot
-$projectFile = Join-Path $projectRoot 'src/BrightDeck.App/BrightDeck.App.csproj'
+$projectFile = Join-Path $projectRoot 'src/LuxDeck.App/LuxDeck.App.csproj'
 $publishRoot = [System.IO.Path]::GetFullPath((Join-Path $projectRoot 'artifacts/publish'))
 $publishDirectory = [System.IO.Path]::GetFullPath((Join-Path $publishRoot $Runtime))
 $platform = if ($Runtime -eq 'win-arm64') { 'ARM64' } else { 'x64' }
@@ -19,7 +19,7 @@ if (-not $version) {
     throw "csproj から Version を読めませんでした: $projectFile"
 }
 $suffix = if ($Runtime -eq 'win-arm64') { '-arm64' } else { '' }
-$releaseExe = Join-Path $publishRoot "BrightDeck-v$version$suffix.exe"
+$releaseExe = Join-Path $publishRoot "LuxDeck-v$version$suffix.exe"
 
 # このスクリプト専用の出力先以外は消さない
 if (-not $publishDirectory.StartsWith($publishRoot + [System.IO.Path]::DirectorySeparatorChar)) {
@@ -54,9 +54,9 @@ finally {
     Pop-Location
 }
 
-$executable = Join-Path $publishDirectory 'BrightDeck.exe'
+$executable = Join-Path $publishDirectory 'LuxDeck.exe'
 if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) {
-    throw "BrightDeck.exe が見つかりません: $executable"
+    throw "LuxDeck.exe が見つかりません: $executable"
 }
 
 Copy-Item -LiteralPath $executable -Destination $releaseExe -Force

@@ -1,14 +1,14 @@
 THIRD-PARTY SOFTWARE NOTICES
 
-BrightDeck itself is licensed under the MIT License (see LICENSE.txt).
-The distribution of BrightDeck includes the following third-party components.
+LuxDeck itself is licensed under the MIT License (see LICENSE.txt).
+The distribution of LuxDeck includes the following third-party components.
 
 ==============================================================================
 Microsoft Windows App SDK (Microsoft.WindowsAppSDK.*)
 https://github.com/microsoft/WindowsAppSDK
 ==============================================================================
 
-BrightDeck bundles the Windows App SDK runtime. By using BrightDeck you agree to the following
+LuxDeck bundles the Windows App SDK runtime. By using LuxDeck you agree to the following
 Microsoft Software License Terms for the bundled Windows App SDK components.
 
 MICROSOFT SOFTWARE LICENSE TERMS
